@@ -65,6 +65,7 @@ import com.example.trackpro.theme.Spacing
 import com.example.trackpro.theme.TrackProShapes
 import com.example.trackpro.theme.TrackProType
 import com.example.trackpro.managerClasses.ESPDatabase
+import com.example.trackpro.managerClasses.timeAttackManagers.TrackGeometry
 import com.example.trackpro.managerClasses.utilities.RoadRouter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -105,11 +106,11 @@ fun TrackBuilderScreen(
     var builderType by remember { mutableIntStateOf(0) } // 0: Live GPS, 1: Manual Map
 
     // --- Manual-mode routing state ---
-    // waypoints are the points the user actually tapped; routedLegs[i] is the road-following
+    // waypoints are the points the user actually tapped; routedLegs[i] holds the road-following
     // polyline from waypoints[i] to waypoints[i+1], excluding its start point so the legs
     // concatenate without duplicating shared points. gpsPointsList is derived from these.
     val waypoints = remember { mutableStateListOf<LatLonOffset>() }
-    val routedLegs = remember { mutableStateListOf<List<LatLonOffset>>() }
+    val routedLegs = remember { mutableStateListOf<RoadRouter.RouteResult>() }
     // Waypoint indices marked as sector boundaries. Stored against waypoints rather than
     // against gpsPointsList because the latter is rebuilt from scratch on every new leg.
     val sectorWaypoints = remember { mutableStateListOf<Int>() }
@@ -120,38 +121,14 @@ fun TrackBuilderScreen(
         gpsPointsList.clear()
         if (waypoints.isEmpty()) return
 
-        fun sectorIdxFor(waypointIdx: Int): Int? =
-            sectorWaypoints.indexOf(waypointIdx).takeIf { it >= 0 }
-
-        val first = waypoints[0]
-        val firstSector = sectorIdxFor(0)
-        gpsPointsList.add(
-            TrackCoordinatesData(
-                trackId = 0L,
-                latitude = first.lat,
-                longitude = first.lon,
-                altitude = null,
-                isSectorPoint = firstSector != null,
-                sectorIndex = firstSector
+        // A tap is only as good as the finger that made it, and the start gate belongs on the road.
+        gpsPointsList.addAll(
+            TrackGeometry.buildManualPath(
+                start = routedLegs.firstOrNull()?.snappedFrom ?: waypoints[0],
+                legs = routedLegs.map { it.points },
+                sectorWaypoints = sectorWaypoints
             )
         )
-
-        routedLegs.forEachIndexed { legIdx, leg ->
-            val endWaypointIdx = legIdx + 1
-            leg.forEachIndexed { i, point ->
-                val sector = if (i == leg.lastIndex) sectorIdxFor(endWaypointIdx) else null
-                gpsPointsList.add(
-                    TrackCoordinatesData(
-                        trackId = 0L,
-                        latitude = point.lat,
-                        longitude = point.lon,
-                        altitude = null,
-                        isSectorPoint = sector != null,
-                        sectorIndex = sector
-                    )
-                )
-            }
-        }
     }
 
     fun markSector() {
@@ -235,7 +212,7 @@ fun TrackBuilderScreen(
                                 // insert at the same moment new points are still being added to
                                 // it, which aborts the whole transaction and saves nothing.
                                 isLiveRecording = false
-                                val pointsToSave = gpsPointsList.toList()
+                                val pointsToSave = TrackGeometry.withStartPoint(gpsPointsList.toList())
                                 coroutineScope.launch {
                                     database.trackCoordinatesDao().insertTrackPart(pointsToSave)
                                     val isLapTrack = (trackMode == "Circuit")
@@ -262,7 +239,9 @@ fun TrackBuilderScreen(
                         onSave = {
                             coroutineScope.launch {
                                 val id = startTrackBuilder(database, trackName, countryName, trackMode)
-                                database.trackCoordinatesDao().insertTrackPart(gpsPointsList.map { it.copy(trackId = id) })
+                                database.trackCoordinatesDao().insertTrackPart(
+                                    TrackGeometry.withStartPoint(gpsPointsList).map { it.copy(trackId = id) }
+                                )
                                 val isLapTrack = (trackMode == "Circuit")
                                 endTrackBuilder(context, id,isLapTrack)
                                 onBack()
@@ -312,7 +291,7 @@ fun TrackBuilderScreen(
                                     isRouting = true
                                     coroutineScope.launch {
                                         val result = RoadRouter.routeLeg(previous, tapped)
-                                        routedLegs.add(result.points)
+                                        routedLegs.add(result)
                                         lastLegFellBack = !result.isRouted
                                         rebuildManualPath()
                                         isRouting = false
