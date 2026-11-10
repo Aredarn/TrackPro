@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.withTransaction
 import android.util.Log
 import com.example.trackpro.dataClasses.RemoteLink
+import com.example.trackpro.TrackProApp
 import com.example.trackpro.managerClasses.ESPDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +89,12 @@ class OnlineServices(private val context: Context, private val database: ESPData
             dao = database.syncDao(),
             premade = premadeTracks,
             transaction = { block -> database.withTransaction { block() } },
+        ),
+        settings = SettingsBackup(
+            api = api as TrackBoardSettingsApi,
+            auth = auth,
+            dao = database.syncDao(),
+            store = AppSettingsStore(context.applicationContext as TrackProApp, this.settings),
         ),
     )
 

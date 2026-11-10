@@ -56,6 +56,8 @@ class SyncEngine(
     private val events: () -> List<JoinedEvent> = { emptyList() },
     /** The full private backup of every session. Null in tests that only exercise leaderboard sync. */
     private val backup: SessionBackup? = null,
+    /** The driver's preferences, kept in step with the account. Null in tests. */
+    private val settings: SettingsBackup? = null,
 ) {
     private val restore = AccountRestore(api, auth, dao, premade, appVersion, transaction, clock)
 
@@ -143,6 +145,7 @@ class SyncEngine(
 
             // Last: archives name their car and track by server id, linked by the steps above.
             backup?.upload(backupTally)
+            settings?.run(backupTally)
         } catch (e: NetworkException) {
             return tally.report(garageTally, restoreTally, backupTally, offline = true, problem = e.message)
         } catch (e: ApiException) {

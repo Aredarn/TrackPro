@@ -128,7 +128,7 @@ class OkHttpTrackBoardApi(
     /** Read on every call, so a changed server address in Settings applies immediately. */
     private val baseUrl: () -> String?,
     private val client: OkHttpClient = defaultClient(),
-) : TrackBoardApi, TrackBoardAccountApi, TrackBoardEventsApi, TrackBoardBackupApi {
+) : TrackBoardApi, TrackBoardAccountApi, TrackBoardEventsApi, TrackBoardBackupApi, TrackBoardSettingsApi {
 
     override suspend fun register(request: RegisterRequest): AuthResponse =
         send("POST", "auth/register", null, request, RegisterRequest.serializer(), AuthResponse.serializer())
@@ -359,6 +359,22 @@ class OkHttpTrackBoardApi(
         call("DELETE", "me/backup/sessions/$id", accessToken, null).use { response ->
             if (response.code != 404) response.requireSuccess()
         }
+    }
+
+    override suspend fun getSettings(accessToken: String): SettingsDocument? =
+        call("GET", "me/backup/settings", accessToken, null).use { response ->
+            if (response.code == 404) {
+                // Two different 404s: "no settings stored yet", and a server without the backup
+                // at all. Only the second is an error; it surfaces on the PUT that follows.
+                return@use null
+            }
+            response.requireSuccess()
+            json.decodeFromString(SettingsDocument.serializer(), response.bodyText())
+        }
+
+    override suspend fun putSettings(accessToken: String, body: SettingsWrite) {
+        call("PUT", "me/backup/settings", accessToken, encode(SettingsWrite.serializer(), body))
+            .use { it.requireSuccess() }
     }
 
     // ── Plumbing ──
