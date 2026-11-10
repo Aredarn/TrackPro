@@ -118,7 +118,9 @@ class SyncEngineTest {
 
         run()
 
-        assertTrue(api.calls.none { it.startsWith("PUT") })
+        assertTrue(api.puts("session").isEmpty())
+        // The track itself is backed up, but only as Private: nobody else sees it.
+        assertEquals(ApiTrackVisibility.Private, api.tracks.values.single().visibility)
     }
 
     // ── Uploading ──

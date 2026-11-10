@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 @Entity(
     tableName = "lap_time_data",
@@ -17,6 +18,7 @@ import androidx.room.PrimaryKey
     indices = [Index("sessionid")]
 )
 
+@Serializable
 data class LapTimeData (
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val sessionid: Long,

@@ -574,7 +574,7 @@
         <item quantity="other">of %d drivers</item>
     </plurals>
     <string name="account_optional">Optional account</string>
-    <string name="account_benefit_backup">Your garage, tracks and shared sessions, backed up and restored on a new phone</string>
+    <string name="account_benefit_backup">Your garage, tracks and every session with its GPS, backed up privately and restored on a new phone</string>
     <string name="account_benefit_rank">Your place on every track\'s leaderboard, next to your personal best</string>
     <string name="account_benefit_optional">Optional. Recording never needs an account or a network</string>
     <string name="account_server">Server · %1$s</string>

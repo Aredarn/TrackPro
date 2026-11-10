@@ -81,6 +81,14 @@ class OnlineServices(private val context: Context, private val database: ESPData
         garage = GarageSync(accountApi, api, auth, database.syncDao(), photos),
         transaction = { block -> database.withTransaction { block() } },
         events = { events.joined.value },
+        backup = SessionBackup(
+            api = api as TrackBoardBackupApi,
+            core = api,
+            auth = auth,
+            dao = database.syncDao(),
+            premade = premadeTracks,
+            transaction = { block -> database.withTransaction { block() } },
+        ),
     )
 
     /** The server id a local track's leaderboard lives under, or null if it has none yet. */

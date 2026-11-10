@@ -46,6 +46,11 @@ data class RemoteLink(
         const val KIND_SHARED_TRACK = "shared_track"
         const val KIND_SESSION = "session"
         /**
+         * A session's full archive in the account's private backup (see SessionBackup).
+         * [remoteId] is the archive's id there; [uploadedHash] the SHA-256 of its JSON.
+         */
+        const val KIND_SESSION_ARCHIVE = "session_archive"
+        /**
          * A car's photo. [remoteId] holds the photo's public URL on the account, so a change
          * made from another phone shows up as a different URL; [uploadedHash] is the content
          * hash of the local file it was synced from.

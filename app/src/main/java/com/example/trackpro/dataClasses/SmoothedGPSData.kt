@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.ForeignKey
 import androidx.room.Index
+import kotlinx.serialization.Serializable
 
 @Entity(
     tableName = "smoothed_gps_data" ,
@@ -16,6 +17,7 @@ import androidx.room.Index
     indices = [Index("sessionid")]
 )
 
+@Serializable
 data class SmoothedGPSData (
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val sessionid: Long,
