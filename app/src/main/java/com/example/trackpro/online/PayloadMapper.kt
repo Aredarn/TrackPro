@@ -30,7 +30,11 @@ object PayloadMapper {
 
     // ── Vehicles ──
 
-    /** Null when a required field cannot be sent; the session then goes up without a vehicle. */
+    /**
+     * Null when a required field cannot be sent; the session then goes up without a vehicle.
+     * Only the names, the year and the option fields are required. Power and weight are sent
+     * when known: the car form keeps 0 for an empty field, and that goes up as null.
+     */
     fun vehicle(v: VehicleInformationData): VehicleWrite? {
         val manufacturer = v.manufacturer.required(100) ?: return null
         val model = v.model.required(100) ?: return null
@@ -39,17 +43,16 @@ object PayloadMapper {
         val fuelType = v.fuelType.required(20) ?: return null
         val tireType = v.tireType.required(50) ?: return null
         val transmission = v.transmission.required(50) ?: return null
-        if (v.year !in 1885..2100 || v.horsepower !in 0..5000) return null
-        if (!(v.weight >= 0.1 && v.weight <= 10_000.0)) return null
+        if (v.year !in 1885..2100) return null
 
         return VehicleWrite(
             manufacturer = manufacturer,
             model = model,
             year = v.year,
             engineType = engineType,
-            horsepower = v.horsepower,
+            horsepower = v.horsepower.takeIf { it in 1..5000 },
             torque = v.torque?.takeIf { it in 0..5000 },
-            weight = v.weight,
+            weight = v.weight.takeIf { it >= 0.1 && it <= 10_000.0 },
             topSpeed = v.topSpeed.inRange(0.0, 1000.0),
             acceleration = v.acceleration.inRange(0.0, 60.0),
             drivetrain = drivetrain,

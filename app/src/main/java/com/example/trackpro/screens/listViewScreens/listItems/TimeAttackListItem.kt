@@ -301,7 +301,11 @@ fun TimeAttackListItemScreen(
                                         color = TrackProTheme.colors.textPrimary
                                     )
                                     Text(
-                                        text = "${specLabel(vehicle.engineType)} · ${vehicle.horsepower} hp · ${vehicle.drivetrain}",
+                                        text = listOfNotNull(
+                                            specLabel(vehicle.engineType),
+                                            vehicle.horsepower.takeIf { it > 0 }?.let { "$it hp" },
+                                            vehicle.drivetrain
+                                        ).joinToString(" · "),
                                         style = TrackProType.label,
                                         color = TrackProTheme.colors.textMuted
                                     )

@@ -217,6 +217,24 @@ class GarageSyncTest {
     }
 
     @Test
+    fun `a car without power or weight is backed up, and comes back with them empty`() {
+        car(1)
+        dao.vehicles[0] = dao.vehicles[0].copy(horsepower = 0, weight = 0.0)
+
+        run()
+
+        val online = account.vehicles.values.single()
+        assertEquals(null, online.horsepower)
+        assertEquals(null, online.weight)
+
+        account.vehicles[online.id] = online.copy(model = "911 GT3 RS")
+        run()
+
+        assertEquals(0, dao.vehicles.single().horsepower)
+        assertEquals(0.0, dao.vehicles.single().weight, 0.0)
+    }
+
+    @Test
     fun `deleting a car here deletes it from the account`() {
         car(1)
         run()
