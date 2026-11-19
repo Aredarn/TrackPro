@@ -93,6 +93,44 @@
             {"gen": "E39", "from": 1998, "to": 2003, "v": "M5", "eng": "V8", "cyl": 8, "hp": 400, "nm": 500, "kg": 1795, "vmax": 250, "acc": 5.3, "tank": 70, "fuel": "Petrol"},
             {"gen": "E60", "from": 2005, "to": 2010, "v": "520d", "eng": "Inline-4", "cyl": 4, "hp": 163, "nm": 340, "kg": 1600, "vmax": 225, "acc": 8.9, "tank": 70, "fuel": "Diesel"}
           ]
+        },
+        {
+          "model": "i3",
+          "drive": "RWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"gen": "I01", "from": 2019, "to": 2022, "v": "i3 120 Ah", "eng": "Electric", "hp": 170, "nm": 250, "kg": 1345, "vmax": 150, "acc": 7.3, "tank": 42}
+          ]
+        },
+        {
+          "model": "i4",
+          "drive": "AWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"gen": "G26", "from": 2021, "to": null, "v": "M50", "eng": "Electric", "hp": 544, "nm": 795, "kg": 2290, "vmax": 225, "acc": 3.9, "tank": 84}
+          ]
+        }
+      ]
+    },
+    {
+      "make": "Dacia",
+      "models": [
+        {
+          "model": "Spring",
+          "drive": "FWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"from": 2021, "to": null, "v": "Electric 45", "eng": "Electric", "hp": 44, "nm": 125, "kg": 970, "vmax": 125, "acc": 19.1, "tank": 27}
+          ]
+        }
+      ]
+    },
+    {
+      "make": "Fiat",
+      "models": [
+        {
+          "model": "500e",
+          "drive": "FWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"from": 2020, "to": null, "v": "42 kWh", "eng": "Electric", "hp": 118, "nm": 220, "kg": 1365, "vmax": 150, "acc": 9.0, "tank": 42}
+          ]
         }
       ]
     },
@@ -153,6 +191,22 @@
           "versions": [
             {"gen": "PD", "from": 2017, "to": null, "v": "N Performance 2.0 T-GDi", "eng": "Inline-4", "cyl": 4, "hp": 275, "nm": 353, "kg": 1429, "vmax": 250, "acc": 6.1, "tank": 50}
           ]
+        },
+        {
+          "model": "Ioniq 5",
+          "drive": "RWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"from": 2022, "to": null, "v": "77 kWh RWD", "eng": "Electric", "hp": 229, "nm": 350, "kg": 1985, "vmax": 185, "acc": 7.3, "tank": 77},
+            {"from": 2022, "to": null, "v": "77 kWh AWD", "eng": "Electric", "hp": 325, "nm": 605, "kg": 2095, "vmax": 185, "acc": 5.1, "tank": 77, "drive": "AWD"},
+            {"from": 2024, "to": null, "v": "N", "eng": "Electric", "hp": 650, "nm": 770, "kg": 2200, "vmax": 260, "acc": 3.5, "tank": 84, "drive": "AWD"}
+          ]
+        },
+        {
+          "model": "Kona Electric",
+          "drive": "FWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"gen": "OS", "from": 2018, "to": 2023, "v": "64 kWh", "eng": "Electric", "hp": 204, "nm": 395, "kg": 1685, "vmax": 167, "acc": 7.6, "tank": 64}
+          ]
         }
       ]
     },
@@ -164,6 +218,14 @@
           "drive": "FWD", "fuel": "Petrol", "gear": "Manual",
           "versions": [
             {"gen": "JD", "from": 2013, "to": 2018, "v": "GT 1.6 T-GDi", "eng": "Inline-4", "cyl": 4, "hp": 204, "nm": 265, "kg": 1395, "vmax": 230, "acc": 7.6, "tank": 53}
+          ]
+        },
+        {
+          "model": "EV6",
+          "drive": "RWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"gen": "CV", "from": 2021, "to": null, "v": "77 kWh RWD", "eng": "Electric", "hp": 229, "nm": 350, "kg": 2015, "vmax": 185, "acc": 7.3, "tank": 77},
+            {"gen": "CV", "from": 2022, "to": null, "v": "GT", "eng": "Electric", "hp": 585, "nm": 740, "kg": 2185, "vmax": 260, "acc": 3.5, "tank": 77, "drive": "AWD"}
           ]
         }
       ]
@@ -232,7 +294,8 @@
           "drive": "FWD", "fuel": "Petrol", "gear": "Manual",
           "versions": [
             {"gen": "R53", "from": 2002, "to": 2006, "v": "Cooper S 1.6 supercharged", "eng": "Inline-4", "cyl": 4, "hp": 163, "nm": 210, "kg": 1140, "vmax": 218, "acc": 7.4, "tank": 50},
-            {"gen": "R56", "from": 2006, "to": 2013, "v": "Cooper S 1.6 turbo", "eng": "Inline-4", "cyl": 4, "hp": 175, "nm": 240, "kg": 1130, "vmax": 225, "acc": 7.1, "tank": 40}
+            {"gen": "R56", "from": 2006, "to": 2013, "v": "Cooper S 1.6 turbo", "eng": "Inline-4", "cyl": 4, "hp": 175, "nm": 240, "kg": 1130, "vmax": 225, "acc": 7.1, "tank": 40},
+            {"gen": "F56", "from": 2020, "to": 2023, "v": "Cooper SE", "eng": "Electric", "hp": 184, "nm": 270, "kg": 1365, "vmax": 150, "acc": 7.3, "tank": 33, "fuel": "Electric", "gear": "Direct-Drive"}
           ]
         }
       ]
@@ -259,6 +322,14 @@
           "drive": "AWD", "fuel": "Petrol", "gear": "Dual-Clutch",
           "versions": [
             {"gen": "R35", "from": 2008, "to": 2010, "v": "3.8 V6 twin-turbo", "eng": "V6", "cyl": 6, "hp": 480, "nm": 588, "kg": 1740, "vmax": 310, "acc": 3.8, "tank": 74}
+          ]
+        },
+        {
+          "model": "Leaf",
+          "drive": "FWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"gen": "ZE1", "from": 2018, "to": null, "v": "40 kWh", "eng": "Electric", "hp": 150, "nm": 320, "kg": 1580, "vmax": 144, "acc": 7.9, "tank": 40},
+            {"gen": "ZE1", "from": 2019, "to": null, "v": "e+ 62 kWh", "eng": "Electric", "hp": 217, "nm": 340, "kg": 1748, "vmax": 157, "acc": 7.3, "tank": 62}
           ]
         }
       ]
@@ -298,7 +369,8 @@
           "model": "208",
           "drive": "FWD", "fuel": "Petrol", "gear": "Manual",
           "versions": [
-            {"gen": "A9", "from": 2013, "to": 2015, "v": "GTi 1.6 THP", "eng": "Inline-4", "cyl": 4, "hp": 200, "nm": 275, "kg": 1160, "vmax": 230, "acc": 6.8, "tank": 50}
+            {"gen": "A9", "from": 2013, "to": 2015, "v": "GTi 1.6 THP", "eng": "Inline-4", "cyl": 4, "hp": 200, "nm": 275, "kg": 1160, "vmax": 230, "acc": 6.8, "tank": 50},
+            {"gen": "P21", "from": 2019, "to": null, "v": "e-208", "eng": "Electric", "hp": 136, "nm": 260, "kg": 1455, "vmax": 150, "acc": 8.1, "tank": 50, "fuel": "Electric", "gear": "Direct-Drive"}
           ]
         }
       ]
@@ -319,6 +391,14 @@
           "versions": [
             {"gen": "987", "from": 2005, "to": 2008, "v": "2.7", "eng": "Boxer-6", "cyl": 6, "hp": 245, "nm": 273, "kg": 1300, "vmax": 258, "acc": 6.1, "tank": 64}
           ]
+        },
+        {
+          "model": "Taycan",
+          "drive": "AWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"gen": "J1", "from": 2019, "to": null, "v": "4S", "eng": "Electric", "hp": 530, "nm": 640, "kg": 2140, "vmax": 250, "acc": 4.0, "tank": 79, "gear": "Automatic"},
+            {"gen": "J1", "from": 2019, "to": null, "v": "Turbo S", "eng": "Electric", "hp": 761, "nm": 1050, "kg": 2295, "vmax": 260, "acc": 2.8, "tank": 93, "gear": "Automatic"}
+          ]
         }
       ]
     },
@@ -338,6 +418,13 @@
           "versions": [
             {"gen": "III", "from": 2010, "to": 2016, "v": "RS 250 2.0 Turbo", "eng": "Inline-4", "cyl": 4, "hp": 250, "nm": 340, "kg": 1387, "vmax": 250, "acc": 6.1, "tank": 60}
           ]
+        },
+        {
+          "model": "Zoe",
+          "drive": "FWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"gen": "Z.E. 50", "from": 2019, "to": 2024, "v": "R135", "eng": "Electric", "hp": 136, "nm": 245, "kg": 1502, "vmax": 140, "acc": 9.5, "tank": 52}
+          ]
         }
       ]
     },
@@ -349,42 +436,6 @@
           "drive": "FWD", "fuel": "Petrol", "gear": "Dual-Clutch",
           "versions": [
             {"gen": "5F", "from": 2014, "to": 2016, "v": "Cupra 280 2.0 TSI", "eng": "Inline-4", "cyl": 4, "hp": 280, "nm": 350, "kg": 1375, "vmax": 250, "acc": 5.8, "tank": 50}
-          ]
-        }
-      ]
-    },
-    {
-      "make": "Škoda",
-      "models": [
-        {
-          "model": "Fabia",
-          "drive": "FWD", "fuel": "Petrol", "gear": "Manual",
-          "versions": [
-            {"gen": "II", "from": 2010, "to": 2014, "v": "RS 1.4 TSI", "eng": "Inline-4", "cyl": 4, "hp": 180, "nm": 250, "kg": 1218, "vmax": 224, "acc": 7.3, "tank": 45, "gear": "Dual-Clutch"}
-          ]
-        },
-        {
-          "model": "Octavia",
-          "drive": "FWD", "fuel": "Petrol", "gear": "Manual",
-          "versions": [
-            {"gen": "1U", "from": 1996, "to": 2010, "v": "1.6", "eng": "Inline-4", "cyl": 4, "hp": 102, "nm": 148, "kg": 1180, "vmax": 190, "acc": 11.8, "tank": 55},
-            {"gen": "1U", "from": 1996, "to": 2010, "v": "1.9 TDI 90", "eng": "Inline-4", "cyl": 4, "hp": 90, "nm": 210, "kg": 1215, "vmax": 181, "acc": 13.2, "tank": 55, "fuel": "Diesel"},
-            {"gen": "1U", "from": 1998, "to": 2010, "v": "1.9 TDI 110", "eng": "Inline-4", "cyl": 4, "hp": 110, "nm": 235, "kg": 1240, "vmax": 191, "acc": 11.1, "tank": 55, "fuel": "Diesel"},
-            {"gen": "1U", "from": 2000, "to": 2005, "v": "RS 1.8 T", "eng": "Inline-4", "cyl": 4, "hp": 180, "nm": 235, "kg": 1260, "vmax": 231, "acc": 7.9, "tank": 55},
-            {"gen": "1Z", "from": 2004, "to": 2013, "v": "1.6 MPI", "eng": "Inline-4", "cyl": 4, "hp": 102, "nm": 148, "kg": 1205, "vmax": 190, "acc": 11.9, "tank": 55},
-            {"gen": "1Z", "from": 2004, "to": 2013, "v": "1.9 TDI", "eng": "Inline-4", "cyl": 4, "hp": 105, "nm": 250, "kg": 1275, "vmax": 192, "acc": 11.8, "tank": 55, "fuel": "Diesel"},
-            {"gen": "1Z", "from": 2004, "to": 2013, "v": "2.0 TDI", "eng": "Inline-4", "cyl": 4, "hp": 140, "nm": 320, "kg": 1350, "vmax": 207, "acc": 9.6, "tank": 55, "fuel": "Diesel"},
-            {"gen": "1Z", "from": 2005, "to": 2013, "v": "RS 2.0 TFSI", "eng": "Inline-4", "cyl": 4, "hp": 200, "nm": 280, "kg": 1395, "vmax": 240, "acc": 7.3, "tank": 55},
-            {"gen": "5E", "from": 2013, "to": 2020, "v": "1.4 TSI", "eng": "Inline-4", "cyl": 4, "hp": 140, "nm": 250, "kg": 1247, "vmax": 215, "acc": 8.5, "tank": 50},
-            {"gen": "5E", "from": 2013, "to": 2020, "v": "2.0 TDI", "eng": "Inline-4", "cyl": 4, "hp": 150, "nm": 340, "kg": 1330, "vmax": 220, "acc": 8.6, "tank": 50, "fuel": "Diesel"},
-            {"gen": "5E", "from": 2013, "to": 2017, "v": "RS 2.0 TSI", "eng": "Inline-4", "cyl": 4, "hp": 220, "nm": 350, "kg": 1370, "vmax": 248, "acc": 6.8, "tank": 50}
-          ]
-        },
-        {
-          "model": "Superb",
-          "drive": "FWD", "fuel": "Diesel", "gear": "Manual",
-          "versions": [
-            {"gen": "3T", "from": 2008, "to": 2015, "v": "2.0 TDI", "eng": "Inline-4", "cyl": 4, "hp": 140, "nm": 320, "kg": 1505, "vmax": 211, "acc": 9.9, "tank": 70}
           ]
         }
       ]
@@ -417,6 +468,35 @@
           "versions": [
             {"gen": "ZC31S", "from": 2005, "to": 2011, "v": "Sport 1.6", "eng": "Inline-4", "cyl": 4, "hp": 125, "nm": 148, "kg": 1060, "vmax": 200, "acc": 8.9, "tank": 43},
             {"gen": "ZC33S", "from": 2018, "to": 2024, "v": "Sport 1.4 Boosterjet", "eng": "Inline-4", "cyl": 4, "hp": 140, "nm": 230, "kg": 975, "vmax": 210, "acc": 8.1, "tank": 37}
+          ]
+        }
+      ]
+    },
+    {
+      "make": "Tesla",
+      "models": [
+        {
+          "model": "Model 3",
+          "drive": "RWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"from": 2019, "to": 2020, "v": "Standard Range Plus", "eng": "Electric", "hp": 283, "kg": 1611, "vmax": 225, "acc": 5.6, "tank": 55},
+            {"from": 2019, "to": 2023, "v": "Long Range AWD", "eng": "Electric", "kg": 1847, "vmax": 233, "acc": 4.4, "tank": 75, "drive": "AWD"},
+            {"from": 2019, "to": 2023, "v": "Performance", "eng": "Electric", "kg": 1847, "vmax": 261, "acc": 3.3, "tank": 75, "drive": "AWD"}
+          ]
+        },
+        {
+          "model": "Model S",
+          "drive": "AWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"from": 2021, "to": null, "v": "Plaid", "eng": "Electric", "hp": 1020, "kg": 2162, "vmax": 322, "acc": 2.1, "tank": 100}
+          ]
+        },
+        {
+          "model": "Model Y",
+          "drive": "AWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"from": 2021, "to": null, "v": "Long Range AWD", "eng": "Electric", "kg": 1979, "vmax": 217, "acc": 5.0, "tank": 75},
+            {"from": 2021, "to": null, "v": "Performance", "eng": "Electric", "kg": 1997, "vmax": 250, "acc": 3.7, "tank": 75}
           ]
         }
       ]
@@ -472,6 +552,21 @@
           ]
         },
         {
+          "model": "ID.3",
+          "drive": "RWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"from": 2020, "to": 2023, "v": "Pro Performance 58 kWh", "eng": "Electric", "hp": 204, "nm": 310, "kg": 1794, "vmax": 160, "acc": 7.3, "tank": 58}
+          ]
+        },
+        {
+          "model": "ID.4",
+          "drive": "RWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"from": 2021, "to": null, "v": "Pro 77 kWh", "eng": "Electric", "hp": 204, "nm": 310, "kg": 2124, "vmax": 160, "acc": 8.5, "tank": 77},
+            {"from": 2021, "to": null, "v": "GTX", "eng": "Electric", "hp": 299, "nm": 460, "kg": 2224, "vmax": 180, "acc": 6.2, "tank": 77, "drive": "AWD"}
+          ]
+        },
+        {
           "model": "Passat",
           "drive": "FWD", "fuel": "Diesel", "gear": "Manual",
           "versions": [
@@ -484,6 +579,49 @@
           "drive": "FWD", "fuel": "Petrol", "gear": "Dual-Clutch",
           "versions": [
             {"gen": "6R", "from": 2010, "to": 2014, "v": "GTI 1.4 TSI", "eng": "Inline-4", "cyl": 4, "hp": 180, "nm": 250, "kg": 1269, "vmax": 229, "acc": 6.9, "tank": 45}
+          ]
+        }
+      ]
+    },
+    {
+      "make": "Škoda",
+      "models": [
+        {
+          "model": "Enyaq",
+          "drive": "RWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"from": 2021, "to": 2023, "v": "iV 80", "eng": "Electric", "hp": 204, "nm": 310, "kg": 2090, "vmax": 160, "acc": 8.5, "tank": 77}
+          ]
+        },
+        {
+          "model": "Fabia",
+          "drive": "FWD", "fuel": "Petrol", "gear": "Manual",
+          "versions": [
+            {"gen": "II", "from": 2010, "to": 2014, "v": "RS 1.4 TSI", "eng": "Inline-4", "cyl": 4, "hp": 180, "nm": 250, "kg": 1218, "vmax": 224, "acc": 7.3, "tank": 45, "gear": "Dual-Clutch"}
+          ]
+        },
+        {
+          "model": "Octavia",
+          "drive": "FWD", "fuel": "Petrol", "gear": "Manual",
+          "versions": [
+            {"gen": "1U", "from": 1996, "to": 2010, "v": "1.6", "eng": "Inline-4", "cyl": 4, "hp": 102, "nm": 148, "kg": 1180, "vmax": 190, "acc": 11.8, "tank": 55},
+            {"gen": "1U", "from": 1996, "to": 2010, "v": "1.9 TDI 90", "eng": "Inline-4", "cyl": 4, "hp": 90, "nm": 210, "kg": 1215, "vmax": 181, "acc": 13.2, "tank": 55, "fuel": "Diesel"},
+            {"gen": "1U", "from": 1998, "to": 2010, "v": "1.9 TDI 110", "eng": "Inline-4", "cyl": 4, "hp": 110, "nm": 235, "kg": 1240, "vmax": 191, "acc": 11.1, "tank": 55, "fuel": "Diesel"},
+            {"gen": "1U", "from": 2000, "to": 2005, "v": "RS 1.8 T", "eng": "Inline-4", "cyl": 4, "hp": 180, "nm": 235, "kg": 1260, "vmax": 231, "acc": 7.9, "tank": 55},
+            {"gen": "1Z", "from": 2004, "to": 2013, "v": "1.6 MPI", "eng": "Inline-4", "cyl": 4, "hp": 102, "nm": 148, "kg": 1205, "vmax": 190, "acc": 11.9, "tank": 55},
+            {"gen": "1Z", "from": 2004, "to": 2013, "v": "1.9 TDI", "eng": "Inline-4", "cyl": 4, "hp": 105, "nm": 250, "kg": 1275, "vmax": 192, "acc": 11.8, "tank": 55, "fuel": "Diesel"},
+            {"gen": "1Z", "from": 2004, "to": 2013, "v": "2.0 TDI", "eng": "Inline-4", "cyl": 4, "hp": 140, "nm": 320, "kg": 1350, "vmax": 207, "acc": 9.6, "tank": 55, "fuel": "Diesel"},
+            {"gen": "1Z", "from": 2005, "to": 2013, "v": "RS 2.0 TFSI", "eng": "Inline-4", "cyl": 4, "hp": 200, "nm": 280, "kg": 1395, "vmax": 240, "acc": 7.3, "tank": 55},
+            {"gen": "5E", "from": 2013, "to": 2020, "v": "1.4 TSI", "eng": "Inline-4", "cyl": 4, "hp": 140, "nm": 250, "kg": 1247, "vmax": 215, "acc": 8.5, "tank": 50},
+            {"gen": "5E", "from": 2013, "to": 2020, "v": "2.0 TDI", "eng": "Inline-4", "cyl": 4, "hp": 150, "nm": 340, "kg": 1330, "vmax": 220, "acc": 8.6, "tank": 50, "fuel": "Diesel"},
+            {"gen": "5E", "from": 2013, "to": 2017, "v": "RS 2.0 TSI", "eng": "Inline-4", "cyl": 4, "hp": 220, "nm": 350, "kg": 1370, "vmax": 248, "acc": 6.8, "tank": 50}
+          ]
+        },
+        {
+          "model": "Superb",
+          "drive": "FWD", "fuel": "Diesel", "gear": "Manual",
+          "versions": [
+            {"gen": "3T", "from": 2008, "to": 2015, "v": "2.0 TDI", "eng": "Inline-4", "cyl": 4, "hp": 140, "nm": 320, "kg": 1505, "vmax": 211, "acc": 9.9, "tank": 70}
           ]
         }
       ]
@@ -680,6 +818,18 @@
           "drive": "RWD", "fuel": "Petrol", "gear": "Manual",
           "versions": [
             {"from": 2008, "to": 2016, "v": "599", "eng": "Inline-4", "cyl": 4, "hp": 129, "nm": 65.7, "kg": 189, "tank": 17.3, "susp": "Upside-Down Fork"}
+          ]
+        }
+      ]
+    },
+    {
+      "make": "Zero",
+      "models": [
+        {
+          "model": "SR/F",
+          "drive": "RWD", "fuel": "Electric", "gear": "Direct-Drive",
+          "versions": [
+            {"from": 2019, "to": null, "v": "14.4 kWh", "eng": "Electric", "hp": 110, "nm": 190, "kg": 220, "vmax": 200, "tank": 14.4}
           ]
         }
       ]

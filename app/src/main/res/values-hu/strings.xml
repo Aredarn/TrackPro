@@ -253,6 +253,7 @@
     <string name="car_transmission">Váltó</string>
     <string name="car_fuel">Üzemanyag</string>
     <string name="car_fuel_capacity">Tank</string>
+    <string name="car_battery_capacity">Akkumulátor</string>
     <string name="car_suspension">Felfüggesztés</string>
     <string name="car_tyres">Gumik</string>
     <string name="creator_basics">Alapadatok (kötelező)</string>
@@ -264,6 +265,7 @@
     <string name="creator_weight">Tömeg (kg)</string>
     <string name="creator_top_speed">Végsebesség (%1$s)</string>
     <string name="creator_fuel_capacity">Tank (l)</string>
+    <string name="creator_battery_capacity">Akkumulátor-kapacitás (kWh)</string>
     <string name="creator_configuration">Felépítés</string>
     <string name="creator_engine_type">Motortípus</string>
     <string name="creator_fuel_type">Üzemanyag</string>

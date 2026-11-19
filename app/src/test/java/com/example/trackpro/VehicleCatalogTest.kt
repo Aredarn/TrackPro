@@ -88,6 +88,17 @@ class VehicleCatalogTest {
     }
 
     @Test
+    fun `electric versions name the electric options and carry their battery`() {
+        val evs = all.filter { it.fuel == "Electric" }
+
+        assertTrue(evs.size >= 20)
+        evs.forEach { v ->
+            assertEquals("${v.make} ${v.model} ${v.name}", "Electric", v.engine)
+            assertTrue("${v.make} ${v.model} ${v.name}", (v.fuelCapacityLitres ?: 0.0) in 10.0..120.0)
+        }
+    }
+
+    @Test
     fun `an open-ended version runs to the current year`() {
         val gr = catalog.cars.first { it.name == "Toyota" }.models.first { it.name == "GR Yaris" }.versions.single()
 

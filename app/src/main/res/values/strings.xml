@@ -253,6 +253,7 @@
     <string name="car_transmission">Transmission</string>
     <string name="car_fuel">Fuel</string>
     <string name="car_fuel_capacity">Fuel capacity</string>
+    <string name="car_battery_capacity">Battery</string>
     <string name="car_suspension">Suspension</string>
     <string name="car_tyres">Tyres</string>
     <string name="creator_basics">Basics (required)</string>
@@ -264,6 +265,7 @@
     <string name="creator_weight">Weight (kg)</string>
     <string name="creator_top_speed">Top speed (%1$s)</string>
     <string name="creator_fuel_capacity">Fuel capacity (l)</string>
+    <string name="creator_battery_capacity">Battery capacity (kWh)</string>
     <string name="creator_configuration">Configuration</string>
     <string name="creator_engine_type">Engine type</string>
     <string name="creator_fuel_type">Fuel type</string>

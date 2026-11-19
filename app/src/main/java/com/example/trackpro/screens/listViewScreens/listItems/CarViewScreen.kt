@@ -169,7 +169,10 @@ fun CarViewScreen(
                                 stringResource(R.string.car_engine) to specLabel(vehicle.engineType),
                                 stringResource(R.string.car_transmission) to specLabel(vehicle.transmission),
                                 stringResource(R.string.car_fuel) to specLabel(vehicle.fuelType),
-                                vehicle.fuelCapacity?.let { stringResource(R.string.car_fuel_capacity) to "$it L" },
+                                vehicle.fuelCapacity?.let {
+                                    if (vehicle.fuelType == "Electric") stringResource(R.string.car_battery_capacity) to "$it kWh"
+                                    else stringResource(R.string.car_fuel_capacity) to "$it L"
+                                },
                                 vehicle.suspensionType?.let { stringResource(R.string.car_suspension) to specLabel(it) },
                                 stringResource(R.string.car_tyres) to specLabel(vehicle.tireType),
                             )
