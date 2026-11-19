@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.example.trackpro.TrackProApp
 import com.example.trackpro.dataClasses.VehicleInformationData
 import com.example.trackpro.managerClasses.ESPDatabase
+import com.example.trackpro.managerClasses.VehicleCatalog
 import com.example.trackpro.extrasForUI.AppDropdownField
 import com.example.trackpro.extrasForUI.CustomTextField
 import com.example.trackpro.extrasForUI.TrackProTheme
@@ -77,9 +78,9 @@ fun CarCreationScreen(
     var selectedTransmission by remember { mutableStateOf(jsonOptions.transmissions.firstOrNull() ?: "") }
     var selectedSuspensionType by remember { mutableStateOf(jsonOptions.suspensionTypes.firstOrNull() ?: "") }
 
-    val catalog = remember { app.online.vehicleCatalog }
+    val catalog = remember { VehicleCatalog.get(context) }
 
-    /** Writes what a catalogue sheet knows into the form; fields it does not know keep their value. */
+    /** Writes what a catalogue version knows into the form; fields it does not know keep their value. */
     fun applyPrefill(fill: SpecPrefill) {
         fill.manufacturer?.let { manufacturer = it }
         fill.model?.let { model = it }

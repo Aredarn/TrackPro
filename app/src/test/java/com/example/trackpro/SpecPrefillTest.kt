@@ -1,7 +1,7 @@
 package com.example.trackpro
 
 import com.example.trackpro.managerClasses.JsonReader
-import com.example.trackpro.online.VehicleSpecVariant
+import com.example.trackpro.managerClasses.VehicleSpecVariant
 import com.example.trackpro.screens.vehicleScreens.SpecPrefill
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -33,7 +33,7 @@ class SpecPrefillTest {
             yearFrom = 2004, yearTo = 2008, engine = "1.9 turbo diesel", cylinders = 4,
             powerHp = 105, torqueNm = 250, weightKg = 1320.0, topSpeedKmh = 191.0, zeroToHundredSeconds = 11.8,
             fuelCapacityLitres = 55.0, drivetrain = "FWD", fuel = "Diesel", transmission = "Manual",
-            frontSuspension = "McPherson strut", rearSuspension = "Multi-link independent",
+            suspension = "Multi-link independent",
         )
 
         val fill = SpecPrefill.from(octavia, options, motorcycle = false, year = 2006)
@@ -50,6 +50,19 @@ class SpecPrefillTest {
     }
 
     @Test
+    fun `option values from the built-in catalogue are taken as they are`() {
+        val is200 = VehicleSpecVariant(
+            name = "IS 200 2.0", make = "Lexus", model = "IS", yearFrom = 1998, yearTo = 2005,
+            engine = "Inline-6", cylinders = 6, suspension = "Double Wishbone",
+        )
+
+        val fill = SpecPrefill.from(is200, options, motorcycle = false)
+
+        assertEquals("Inline-6", fill.engineType)
+        assertEquals("Double Wishbone", fill.suspensionType)
+    }
+
+    @Test
     fun `a bare six cylinder count leaves the engine for the driver`() {
         // The IS 200 is an inline six; an A4 2.4 is a V6. Neither can be told from "6".
         assertNull(SpecPrefill.engineType("2.0 petrol", 6, motorcycle = false))
@@ -62,7 +75,7 @@ class SpecPrefillTest {
     fun `a partial sheet fills only what it carries and nothing it cannot select`() {
         val a4 = VehicleSpecVariant(
             name = "B6", make = "Audi", model = "A4", generation = "B6", yearFrom = 2004,
-            fuel = "LPG", transmission = "Manual", partial = true,
+            fuel = "LPG", transmission = "Manual",
         )
 
         val fill = SpecPrefill.from(a4, options, motorcycle = false)
@@ -80,8 +93,7 @@ class SpecPrefillTest {
             name = "FZ8", make = "Yamaha", model = "FZ8", yearFrom = 2012,
             engine = "In-line four, four-stroke", cylinders = 4, powerHp = 106, torqueNm = 82,
             weightKg = 211.0, fuelCapacityLitres = 17.0, drivetrain = "RWD", fuel = "Petrol",
-            transmission = "Sequential", frontSuspension = "43 mm upside-down telescopic fork",
-            rearSuspension = "Link type monocross",
+            transmission = "Sequential", suspension = "43 mm upside-down telescopic fork",
         )
 
         val fill = SpecPrefill.from(fz8, options, motorcycle = true)
