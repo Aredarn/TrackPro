@@ -311,6 +311,24 @@ class TrackProApp : Application() {
         useMetricUnits.value = enabled
     }
 
+    private val coachPrefs by lazy { getSharedPreferences("coach_prefs", MODE_PRIVATE) }
+
+    /** Spoken brake calls and line tips. Off until chosen: a voice mid-corner is a surprise. */
+    val coachVoice by lazy { MutableStateFlow(coachPrefs.getBoolean("voice", false)) }
+
+    /** The coach's line and brake zones over the map. */
+    val coachMap by lazy { MutableStateFlow(coachPrefs.getBoolean("map", true)) }
+
+    fun setCoachVoice(enabled: Boolean) {
+        coachPrefs.edit().putBoolean("voice", enabled).apply()
+        coachVoice.value = enabled
+    }
+
+    fun setCoachMap(enabled: Boolean) {
+        coachPrefs.edit().putBoolean("map", enabled).apply()
+        coachMap.value = enabled
+    }
+
     val gpsManager: GpsManager by lazy {
         GpsManager(
             wifiProvider = espTcpClient,

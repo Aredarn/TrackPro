@@ -60,6 +60,8 @@ fun SettingsScreen(onBack: () -> Unit, onRequestBluetoothPermission: () -> Unit)
     val useTestServer by app.useTestServer.collectAsState()
     val testServerAddress by app.testServerAddress.collectAsState()
     val sunlight by app.useSunlightContrast.collectAsState()
+    val coachVoice by app.coachVoice.collectAsState()
+    val coachMap by app.coachMap.collectAsState()
     val appVersion = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "—"
     }
@@ -144,6 +146,26 @@ fun SettingsScreen(onBack: () -> Unit, onRequestBluetoothPermission: () -> Unit)
                     buttonText = if (sunlight) stringResource(R.string.common_on) else stringResource(R.string.common_off),
                     isActive = sunlight,
                     onClick = { app.setSunlightContrast(!sunlight) }
+                )
+            }
+
+            // --- Section: Driving coach ---
+            DashGroup(stringResource(R.string.settings_coach)) {
+                SettingsToggleRow(
+                    label = stringResource(R.string.settings_coach_voice),
+                    valueText = if (coachVoice) stringResource(R.string.settings_coach_voice_on) else stringResource(R.string.settings_coach_voice_off),
+                    valueColor = TrackProTheme.colors.textMuted,
+                    buttonText = if (coachVoice) stringResource(R.string.common_on) else stringResource(R.string.common_off),
+                    isActive = coachVoice,
+                    onClick = { app.setCoachVoice(!coachVoice) }
+                )
+                SettingsToggleRow(
+                    label = stringResource(R.string.settings_coach_map),
+                    valueText = if (coachMap) stringResource(R.string.settings_coach_map_on) else stringResource(R.string.settings_coach_map_off),
+                    valueColor = TrackProTheme.colors.textMuted,
+                    buttonText = if (coachMap) stringResource(R.string.common_on) else stringResource(R.string.common_off),
+                    isActive = coachMap,
+                    onClick = { app.setCoachMap(!coachMap) }
                 )
             }
 

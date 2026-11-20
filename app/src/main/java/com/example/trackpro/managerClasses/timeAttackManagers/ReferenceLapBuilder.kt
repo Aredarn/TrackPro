@@ -1,6 +1,7 @@
 package com.example.trackpro.managerClasses.timeAttackManagers
 
 import com.example.trackpro.dataClasses.LapInfoData
+import com.example.trackpro.dataClasses.LatLonOffset
 import com.example.trackpro.dataClasses.RawGPSData
 import com.example.trackpro.dataClasses.TrackCoordinatesData
 import com.example.trackpro.managerClasses.utilities.haversineDistance
@@ -70,14 +71,25 @@ object ReferenceLapBuilder {
         // The lap ends at its last crossing; anything recorded after it belongs to the next.
         val end = crossings.lastOrNull() ?: return null
 
+        // Where the car was at a fractional position along the points.
+        fun positionOf(position: Double): LatLonOffset {
+            val i = floor(position).toInt().coerceIn(0, fixes.lastIndex)
+            if (i >= fixes.lastIndex) return LatLonOffset(fixes.last().latitude, fixes.last().longitude)
+            val f = position - i
+            return LatLonOffset(
+                fixes[i].latitude + f * (fixes[i + 1].latitude - fixes[i].latitude),
+                fixes[i].longitude + f * (fixes[i + 1].longitude - fixes[i].longitude)
+            )
+        }
+
         val timestamps = points.map { it.timestamp }
         val timed = timestamps.all { it != null } &&
                 timestamps.zipWithNext().all { (a, b) -> b!! > a!! }
 
         return if (timed) {
-            buildTimed(timestamps.map { it!! }, lapMs, end, ::distanceAt, fixes)
+            buildTimed(timestamps.map { it!! }, lapMs, end, ::distanceAt, fixes, ::positionOf)
         } else {
-            buildUntimed(crossings, end, lapMs, ::distanceAt)
+            buildUntimed(crossings, end, lapMs, ::distanceAt, ::positionOf)
         }
     }
 
@@ -92,7 +104,8 @@ object ReferenceLapBuilder {
         lapMs: Long,
         end: Crossing,
         distanceAt: (Double) -> Double,
-        fixes: List<RawGPSData>
+        fixes: List<RawGPSData>,
+        positionOf: (Double) -> LatLonOffset
     ): Built? {
         fun timeAt(position: Double): Double {
             val i = floor(position).toInt().coerceIn(0, timestamps.lastIndex)
@@ -125,7 +138,7 @@ object ReferenceLapBuilder {
         }
 
         return assemble(
-            startPosition, end.position, lapMs, headMeters, distanceAt,
+            startPosition, end.position, lapMs, headMeters, distanceAt, positionOf,
             elapsedAt = { position -> (timeAt(position) - startTime).roundToLong() },
             direction = end.direction
         )
@@ -141,7 +154,8 @@ object ReferenceLapBuilder {
         crossings: List<Crossing>,
         end: Crossing,
         lapMs: Long,
-        distanceAt: (Double) -> Double
+        distanceAt: (Double) -> Double,
+        positionOf: (Double) -> LatLonOffset
     ): Built? {
         val endDistance = distanceAt(end.position)
         val start = crossings.lastOrNull {
@@ -154,7 +168,7 @@ object ReferenceLapBuilder {
         if (span <= 0.0) return null
 
         return assemble(
-            startPosition, end.position, lapMs, 0.0, distanceAt,
+            startPosition, end.position, lapMs, 0.0, distanceAt, positionOf,
             elapsedAt = { position -> ((position - startPosition) / span * lapMs).roundToLong() },
             direction = end.direction
         )
@@ -167,6 +181,7 @@ object ReferenceLapBuilder {
         lapMs: Long,
         headMeters: Double,
         distanceAt: (Double) -> Double,
+        positionOf: (Double) -> LatLonOffset,
         elapsedAt: (Double) -> Long,
         direction: TrackGeometry.CrossingDirection
     ): Built? {
@@ -174,18 +189,21 @@ object ReferenceLapBuilder {
         fun lapDistanceAt(position: Double) = headMeters + distanceAt(position) - startDistance
 
         val trace = mutableListOf(headMeters to elapsedAt(startPosition))
+        val path = mutableListOf(positionOf(startPosition))
         val firstWhole = ceil(startPosition).toInt()
         val lastWhole = floor(endPosition).toInt()
         for (i in firstWhole..lastWhole) {
             val position = i.toDouble()
             if (position <= startPosition || position >= endPosition) continue
             trace.add(lapDistanceAt(position) to elapsedAt(position))
+            path.add(positionOf(position))
         }
         // The lap ends exactly on the line, at exactly its recorded time.
         trace.add(lapDistanceAt(endPosition) to lapMs)
+        path.add(positionOf(endPosition))
 
         if (trace.last().first < MIN_LAP_METERS) return null
-        return Built(direction, ReferenceLap(lapMs, trace))
+        return Built(direction, ReferenceLap(lapMs, trace, path))
     }
 
     private fun LapInfoData.asFix() = RawGPSData(
