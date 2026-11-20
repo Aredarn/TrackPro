@@ -757,4 +757,18 @@
     <string name="drag_strip_not_posted">Nincs közzétéve · ezt a futamot csak te látod</string>
     <string name="drag_strip_post">Közzététel</string>
     <string name="drag_strip_withdraw">Visszavonás</string>
+    <string name="car_predictions">Előrejelzés</string>
+    <string name="car_predictions_hint">Az autó saját futamaiból tanulva, 20 °C-on, száraz úton. A tartomány az, ahová 5-ből 4-szer esnie kell.</string>
+    <string name="car_predictions_laps">Köridők pályánként</string>
+    <string name="pred_zero_to_hundred">0–100 km/h</string>
+    <string name="pred_hundred_to_two_hundred">100–200 km/h</string>
+    <string name="pred_quarter_mile">Negyed mérföld</string>
+    <string name="pred_confidence_prior">Adatlap alapján</string>
+    <string name="pred_confidence_low">Első tipp</string>
+    <string name="pred_confidence_medium">Egyre pontosabb</string>
+    <string name="pred_confidence_high">Megbízható</string>
+    <string name="pred_range">%1$s–%2$s s</string>
+    <string name="pred_value">%1$s s</string>
+    <string name="pred_range_lap">%1$s–%2$s</string>
+    <string name="pred_unavailable">Add meg az autó teljesítményét és tömegét az előrejelzéshez</string>
 </resources>

@@ -56,6 +56,7 @@ import com.example.trackpro.screens.garage.CarBackupStrip
 import com.example.trackpro.screens.garage.CarBests
 import com.example.trackpro.screens.garage.CarDeleteRow
 import com.example.trackpro.screens.garage.CarPhotoSection
+import com.example.trackpro.screens.garage.CarPredictions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -160,6 +161,8 @@ fun CarViewScreen(
                         }
                     }
                 }
+
+                item(key = "predictions") { CarPredictions(vehicle) }
 
                 item(key = "specs") {
                     SectionTitle(stringResource(R.string.car_specs))

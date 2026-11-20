@@ -757,4 +757,18 @@
     <string name="drag_strip_not_posted">Not posted · only you can see this run</string>
     <string name="drag_strip_post">Post</string>
     <string name="drag_strip_withdraw">Withdraw</string>
+    <string name="car_predictions">Predictions</string>
+    <string name="car_predictions_hint">Learned from this car’s own sessions, at 20 °C on a dry surface. The range is where it should land 4 times in 5.</string>
+    <string name="car_predictions_laps">Lap times by track</string>
+    <string name="pred_zero_to_hundred">0–100 km/h</string>
+    <string name="pred_hundred_to_two_hundred">100–200 km/h</string>
+    <string name="pred_quarter_mile">Quarter mile</string>
+    <string name="pred_confidence_prior">From the spec sheet</string>
+    <string name="pred_confidence_low">Early guess</string>
+    <string name="pred_confidence_medium">Getting reliable</string>
+    <string name="pred_confidence_high">Reliable</string>
+    <string name="pred_range">%1$s–%2$s s</string>
+    <string name="pred_value">%1$s s</string>
+    <string name="pred_range_lap">%1$s–%2$s</string>
+    <string name="pred_unavailable">Add this car’s power and weight to get predictions</string>
 </resources>

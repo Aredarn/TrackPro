@@ -51,6 +51,7 @@ A branch name means it is not merged yet.
 | Settings backup | `feature/full-backup` | no | |
 | Settings: units, language, sunlight, delta reference | yes | yes | |
 | Settings: theme, GPS rate | yes | no | |
+| Car predictions: drag times, lap time per track, learned from the car's own sessions | `feature/ai-assists` | no | Pure model in `ai/CarPerformanceModel.kt`; port to the web when it merges (see "On purpose") |
 
 ## On purpose
 
@@ -61,6 +62,7 @@ Differences that are meant to stay:
 - **Stored laps on the web:** rows recorded before the web kept the finish-line fix in the lap it
   closes are repaired when read (`lapTrace`). Android rows never had that gap.
 - **Simulator sessions** stay in the browser that recorded them and are never uploaded, on both.
+- **Car predictions** (`feature/ai-assists`) are Android-only until the model is ported. They run on the phone, change nothing that is stored or synced, and do not touch the TrackBoard payloads, so the two apps still agree on every shared figure.
 
 ## Shared fixtures
 
