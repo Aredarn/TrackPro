@@ -55,6 +55,10 @@ import com.example.trackpro.mapping.MappingLinkHealth
 import com.example.trackpro.mapping.MappingProgress
 import com.example.trackpro.mapping.MappingStartError
 import com.example.trackpro.mapping.MappingState
+import com.example.trackpro.mapping.processing.ProcessedTrackExport
+import com.example.trackpro.mapping.processing.ProcessingConfig
+import com.example.trackpro.mapping.processing.TrackProcessor
+import com.example.trackpro.mapping.processing.looksLikeLoop
 import com.example.trackpro.online.MessageText
 import com.example.trackpro.theme.Spacing
 import com.example.trackpro.theme.TrackProType
@@ -68,7 +72,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class MappingExportFormat { GPX, CSV }
+enum class MappingExportFormat { GPX, CSV, MAP_CSV, MAP_GEOJSON }
 
 /** Everything the content draws, so it can be rendered (and tested) without a live recording. */
 data class MappingUiState(
@@ -141,22 +145,42 @@ fun MappingScreen(
     val saved = stringResource(R.string.mapping_exported)
     val failed = stringResource(R.string.mapping_export_failed)
 
+    val processing = stringResource(R.string.mapping_processing)
+    val mapEmpty = stringResource(R.string.mapping_map_empty)
+    val mapSaved = stringResource(R.string.mapping_map_saved)
+
     fun export(uri: android.net.Uri?, format: MappingExportFormat) {
         val session = pending
         pending = null
         if (uri == null || session == null) return
+        if (format == MappingExportFormat.MAP_CSV || format == MappingExportFormat.MAP_GEOJSON) {
+            Toast.makeText(context, processing, Toast.LENGTH_SHORT).show()
+        }
         scope.launch {
-            val ok = withContext(Dispatchers.IO) {
+            // Heavy work (a session is tens of thousands of fixes) and file IO: never on the main thread.
+            val message = withContext(Dispatchers.IO) {
                 runCatching {
                     val fixes = app.database.mappingDao().getFixes(session.id).map { it.toFix() }
                     val text = when (format) {
                         MappingExportFormat.GPX -> MappingExport.toGpx(session.name, fixes)
                         MappingExportFormat.CSV -> MappingExport.toCsv(fixes)
+                        MappingExportFormat.MAP_CSV, MappingExportFormat.MAP_GEOJSON -> {
+                            val track = TrackProcessor.process(
+                                listOf(fixes), ProcessingConfig(closed = looksLikeLoop(fixes))
+                            ) ?: return@runCatching mapEmpty
+                            val body = if (format == MappingExportFormat.MAP_CSV) ProcessedTrackExport.toCsv(track)
+                            else ProcessedTrackExport.toGeoJson(session.name, track)
+                            context.contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
+                            return@runCatching String.format(
+                                mapSaved, track.passCount, String.format(Locale.US, "%.2f", track.lengthM / 1000), track.weakSpans.size
+                            )
+                        }
                     }
                     context.contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
-                }.isSuccess
+                    saved
+                }.getOrDefault(failed)
             }
-            Toast.makeText(context, if (ok) saved else failed, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -165,6 +189,12 @@ fun MappingScreen(
     }
     val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) {
         export(it, MappingExportFormat.CSV)
+    }
+    val mapCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) {
+        export(it, MappingExportFormat.MAP_CSV)
+    }
+    val mapJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/geo+json")) {
+        export(it, MappingExportFormat.MAP_GEOJSON)
     }
     var toDelete by remember { mutableStateOf<MappingSessionData?>(null) }
 
@@ -191,6 +221,8 @@ fun MappingScreen(
             when (format) {
                 MappingExportFormat.GPX -> gpxLauncher.launch("$file.gpx")
                 MappingExportFormat.CSV -> csvLauncher.launch("$file.csv")
+                MappingExportFormat.MAP_CSV -> mapCsvLauncher.launch("$file-map.csv")
+                MappingExportFormat.MAP_GEOJSON -> mapJsonLauncher.launch("$file-map.geojson")
             }
         },
         onDelete = { toDelete = it }
@@ -486,6 +518,24 @@ private fun SessionRow(
                 enabled = !busy,
                 compact = true,
                 accent = TrackProTheme.colors.danger,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(Spacing.md))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            DashAction(
+                label = stringResource(R.string.mapping_export_map_csv),
+                onClick = { onExport(session, MappingExportFormat.MAP_CSV) },
+                enabled = !busy,
+                compact = true,
+                primary = false,
+                modifier = Modifier.weight(1f)
+            )
+            DashAction(
+                label = stringResource(R.string.mapping_export_map_geojson),
+                onClick = { onExport(session, MappingExportFormat.MAP_GEOJSON) },
+                enabled = !busy,
+                compact = true,
                 modifier = Modifier.weight(1f)
             )
         }

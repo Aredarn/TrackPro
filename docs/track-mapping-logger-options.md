@@ -1,7 +1,7 @@
 # Pályatérképező adatnaplózó (Assetto Corsa pályákhoz) – lehetőségek
 
 Ág: `feature/track-mapping-logger` (a `feature/ai-assists` csúcsáról indítva).
-Állapot: **B + D kiválasztva** (2026-12-10); a 7–9. fejezet a telefon adataiból készült mérés, baud-költségvetés és felépítés. Kész (1. fázis, app-oldal, `app/.../mapping/`): UBX-keretolvasó, NAV-PVT dekóder, `MappingFix`, minőségkapu, kiesés-számláló, GPX/CSV export, 20 egységteszt. 2. fázis kész: `BluetoothMappingClient` (nyers UBX a Bluetooth-on, `MODE:MAP`), `mapping_session` + `mapping_fix` Room-táblák (DB 12-es verzió, migráció, séma), `MappingRecorder`. Hátra van: felvétel képernyő és a normál GPS-szolgáltató szüneteltetése, firmware (`TrackPro_ESP`), utófeldolgozás (D).
+Állapot: **B + D kiválasztva** (2026-12-10); a 7–9. fejezet a telefon adataiból készült mérés, baud-költségvetés és felépítés. Kész (1. fázis, app-oldal, `app/.../mapping/`): UBX-keretolvasó, NAV-PVT dekóder, `MappingFix`, minőségkapu, kiesés-számláló, GPX/CSV export, 20 egységteszt. 2. fázis kész: `BluetoothMappingClient` (nyers UBX a Bluetooth-on, `MODE:MAP`), `mapping_session` + `mapping_fix` Room-táblák (DB 12-es verzió, migráció, séma), `MappingRecorder`. 3. fázis kész: felvétel képernyő és a normál GPS-szolgáltató átadása. 4. fázis kész (a 11. fejezet): utófeldolgozás (D), `mapping/processing/`. Hátra van: firmware (`TrackPro_ESP`), valódi UBX-felvételen való hangolás és validálás, többmenetes (több session) kiválasztás a felületen.
 
 ## 1. Mi a valódi probléma?
 
@@ -209,3 +209,64 @@ RATE:25\n
 - Ha az ESP32 firmware nem ismeri a `MODE:MAP`-ot, JSON-t küld tovább: a telefon ezt 4096 bájt
   után "rossz protokoll"-ként jelzi (`MappingLinkHealth.wrongProtocol`).
 - Egy ESP32 egy SPP-klienst szolgál ki: mapping közben a normál GPS-szolgáltatót le kell állítani.
+
+
+## 11. Utófeldolgozás (D): `mapping/processing/`
+
+Tiszta Kotlin, a felvételekből (`MappingFix` listák) egy `ProcessedTrack`-et készít: középvonal 1 m-es
+állomásokkal, magassággal, görbülettel, és a vékony szakaszok jelzésével. A felületen a felvételek sorában a
+„Térkép CSV" és „Térkép GeoJSON" gomb indítja (egy session, körpálya-felismeréssel).
+
+### Mit csinál, sorrendben
+
+1. **Minőségkapu**, majd menetekre bontás: hosszabb csend (2 s), pozícióugrás (a hamis első minta) és körpályánál
+   a startkapu átlépése új menetet nyit.
+2. **Kezdeti középvonal** a legjobb menetből, a Doppler-sebesség integrálásával (nem a zajos pozíciólépések
+   összegével), majd görbületkorlátos simítás (Whittaker). Nem mozgóátlag: az a kanyart befelé vágja és a
+   dombtetőt leviszi.
+3. **Konszenzus-iteráció (3×):** minden menet minden fixét a középvonalra vetíti, az állomásonkénti oldaleltolások
+   súlyozott mediánja (1/hAcc²) mozgatja a vonalat. A kilógó menetet így leszavazza, nem beleátlagolja.
+   Ellentétes irányú menetet megfordít. Körpályán a start és a vége közti eltérést szétosztja a körön (hurokzárás),
+   különben a varratnál törés lesz.
+4. **Magasság:** minden menet lassú sodródását (400 m hullámhossz felett) a többi menethez képest becsüli és
+   levonja, majd konszenzus és simítás. Opcionális **lidar/DEM referencia**: a hosszú hullámot a referencia adja,
+   a részleteket a felvétel (átváltás 300 m-nél). Jelenti a két forrás átlagos különbségét (`referenceOffsetM`).
+5. **Görbület:** a Doppler-irányból (`headMot`) az út menti irányváltozás, nem a pozíciók második deriváltja.
+   Ha nincs használható irány, a pozíciókból számol.
+6. **Vékony szakaszok:** kevés menet (<2), nagy oldalszórás (>2,5 m) vagy nagy magasságszórás (>1,5 m).
+
+### Mérés szintetikus, ismert igazságú úton
+
+Az út alakja, magassága és görbülete pontosan ismert; a „vevő" a telefonadataid mért hibáit mutatja (futamonkénti
+lassú pozíció- és magasságeltolás, 3 m-es magassági sodródás, 25 m-es kiugrás, 1°-os irányzaj). 7 menet, 1,6 km:
+
+| | egy nyers menet | 7 menet feldolgozva |
+|---|---|---|
+| oldalirányú hiba (RMS) | 0,57 m | **0,35 m** (a 0,8/√7 ≈ 0,3 m az elméleti alja) |
+| magasság hiba (RMS) | 2,88 m | **1,24 m** |
+| magasság hiba lidar-referenciával | | **0,17 m** (1 m-es lidar-zaj és +40 m-es datum mellett) |
+| görbület hiba | 0,041 (differenciálva) | **0,00043**, korreláció 0,999, csúcs 1,00× |
+| körpálya (5 kör) görbületi hiba | | 0,00054; a varratnál legfeljebb 0,0027 |
+
+A magasságban a 7 menet közös (átlagos) hibája nem választható le: ez a referencia nélküli alsó határ
+(≈ menetenkénti eltolás σ/√7). **Ezért kell a lidar vagy a barométer.**
+
+### Valódi adaton: csak füstteszt
+
+A 2026.12.02-i 25 Hz-es Devi Ring menet (7003 fix, benne a 1,1 km-re lévő hamis első minta) lefutott: 222 ms,
+7359 m hosszú (a mentett pálya 7377 m), nincs NaN, irány nélkül a pozícióalapú görbületre vált, és az egész
+pályát „vékony"-nak jelöli, mert egy menetből a magasság-vándorlás nem javítható. **Valódi UBX-felvételen és
+több menettel még nem validáltam;** a szintetikus számok a hibamodell helyességétől függenek.
+
+### Ismert korlátok
+
+- **Nyílt út végei:** az első és utolsó ~30 m görbülete egyoldalú ablakból jön, zajosabb. A CSV-ben a radius oszlop
+  csak 1000 m alatt van kitöltve (efölött a görbület a becslés zaján belül van).
+- **Datumok:** egy feldolgozásba ne keverj telefon (ellipszoid) és ESP32 (tengerszint) magasságot: a lassú
+  sodródás levonása a különbséget átlagolná. Egy vevő, egy datum.
+- **Oldaldőlés (banking) és szélesség:** a banking IMU nélkül nem mérhető. A `leftExtentM`/`rightExtentM` a menetek
+  tényleges kiterjedése a középvonaltól; csak akkor szélesség, ha a pálya két szélét is végigvezetted.
+- **Alapértékek:** a kapu határértékei (3 m / 6 m / 3,0) és a hullámhosszak (20 / 30 / 400 m) kezdőértékek;
+  az első valódi 25 Hz-es felvételből kell hangolni (`ProcessingConfig`).
+- **Felület:** egy session dolgozható fel egyszerre. A kódban több session is átadható (ez adja a legjobb
+  magasságot, mert a napi eltolások kiátlagolódnak), a kiválasztó felület még hiányzik.

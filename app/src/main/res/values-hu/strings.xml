@@ -828,11 +828,16 @@
     <string name="mapping_warn_overflow">%1$s mintát eldobott az app.</string>
     <string name="mapping_recordings">Felvételek</string>
     <string name="mapping_recordings_empty">Még nincs felvétel.</string>
-    <string name="mapping_export_hint">A GPX csak a jó mintákat tartalmazza. A CSV minden mintát, az ítéletükkel együtt.</string>
+    <string name="mapping_export_hint">A GPX csak a jó mintákat tartalmazza. A CSV minden mintát, az ítéletükkel együtt. A Térkép CSV és GeoJSON a feldolgozott középvonal: magasság, ívek és a vékony szakaszok.</string>
     <string name="mapping_row_detail">%1$s minta · %2$s elveszett</string>
     <string name="mapping_unclosed">nem zárult le rendesen</string>
     <string name="mapping_export_gpx">GPX</string>
     <string name="mapping_export_csv">CSV</string>
+    <string name="mapping_export_map_csv">Térkép CSV</string>
+    <string name="mapping_export_map_geojson">Térkép GeoJSON</string>
+    <string name="mapping_processing">Térkép készül…</string>
+    <string name="mapping_map_empty">Nincs elég jó adat a térképhez: legalább 100 m használható mintára van szükség.</string>
+    <string name="mapping_map_saved">Mentve: %1$d menet, %2$s km, %3$d vékony szakasz.</string>
     <string name="mapping_exported">Mentve.</string>
     <string name="mapping_export_failed">Nem sikerült menteni a fájlt.</string>
     <string name="mapping_delete_title">Törlöd ezt a felvételt?</string>

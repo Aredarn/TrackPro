@@ -828,11 +828,16 @@
     <string name="mapping_warn_overflow">%1$s fixes were dropped by the app.</string>
     <string name="mapping_recordings">Recordings</string>
     <string name="mapping_recordings_empty">No recordings yet.</string>
-    <string name="mapping_export_hint">GPX holds the good fixes only. CSV holds every fix with its verdict.</string>
+    <string name="mapping_export_hint">GPX holds the good fixes only. CSV holds every fix with its verdict. Map CSV and GeoJSON are the processed centreline: height, bends and where the data is thin.</string>
     <string name="mapping_row_detail">%1$s fixes · %2$s lost</string>
     <string name="mapping_unclosed">not closed properly</string>
     <string name="mapping_export_gpx">GPX</string>
     <string name="mapping_export_csv">CSV</string>
+    <string name="mapping_export_map_csv">Map CSV</string>
+    <string name="mapping_export_map_geojson">Map GeoJSON</string>
+    <string name="mapping_processing">Building the map…</string>
+    <string name="mapping_map_empty">Not enough good data for a map: it needs at least 100 m of usable fixes.</string>
+    <string name="mapping_map_saved">Saved: %1$d passes, %2$s km, %3$d thin stretches.</string>
     <string name="mapping_exported">Saved.</string>
     <string name="mapping_export_failed">Could not save the file.</string>
     <string name="mapping_delete_title">Delete this recording?</string>
