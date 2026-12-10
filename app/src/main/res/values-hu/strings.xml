@@ -860,6 +860,13 @@
     <string name="mapping_map_ref_used">Lidar %1$s használva; magassága %2$s m-rel tér el a vevőétől.</string>
     <string name="mapping_map_ref_datum">Ez nagy: a kettő valószínűleg más magassági datumot használ.</string>
     <string name="mapping_map_ref_partial">A(z) %1$s lidar az út túl kis részét fedi, ezért nem használtam.</string>
+    <string name="mapping_role_title">EZ A FELVÉTEL</string>
+    <string name="mapping_role_center">Közép</string>
+    <string name="mapping_role_left">Bal szél</string>
+    <string name="mapping_role_right">Jobb szél</string>
+    <string name="mapping_role_hint">Közép: a pálya közepén vezess, ebből lesz a vonal. Szél: a külső kerekekkel a szélvonalon vezess, felvételenként egy oldalt, ebből lesz a pályaszélesség. Egy felvétel szerepét a feliratára koppintva változtathatod.</string>
+    <string name="mapping_map_width">Szélesség %1$d bal és %2$d jobb szélső menetből.</string>
+    <string name="mapping_map_width_one_side">Csak az egyik szélt vezetted: a teljes szélességhez vezesd a másikat is.</string>
     <string name="mapping_exported">Mentve.</string>
     <string name="mapping_export_failed">Nem sikerült menteni a fájlt.</string>
     <string name="mapping_delete_title">Törlöd ezt a felvételt?</string>

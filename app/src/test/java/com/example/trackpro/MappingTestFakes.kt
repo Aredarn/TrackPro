@@ -36,6 +36,10 @@ internal class FakeMappingDao : MappingDao {
         }
     }
 
+    override suspend fun updateRole(id: Long, role: String) {
+        sessions.replaceAll { if (it.id == id) it.copy(role = role) else it }
+    }
+
     override fun observeSessions(): Flow<List<MappingSessionData>> = flowOf(sessions.toList())
     override suspend fun getSession(id: Long) = sessions.firstOrNull { it.id == id }
     override suspend fun getUnfinishedSessions() = sessions.filter { it.endTime == null }

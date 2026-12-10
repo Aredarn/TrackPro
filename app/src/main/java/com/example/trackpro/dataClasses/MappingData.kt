@@ -1,5 +1,6 @@
 package com.example.trackpro.dataClasses
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -23,7 +24,12 @@ data class MappingSessionData(
     val rateHz: Int,
     val fixCount: Long,
     /** Epochs the live link dropped; the ESP32's SD card still has them. */
-    val missingEpochs: Long
+    val missingEpochs: Long,
+    /**
+     * What the recording is for: `CENTER`, `LEFT_EDGE` or `RIGHT_EDGE` (a [com.example.trackpro.mapping.processing.PassRole]
+     * name). Edge passes give the track width; the centreline follows the centre ones.
+     */
+    @ColumnInfo(defaultValue = "CENTER") val role: String = "CENTER"
 )
 
 /**

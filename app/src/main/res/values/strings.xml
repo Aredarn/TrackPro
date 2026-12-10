@@ -860,6 +860,13 @@
     <string name="mapping_map_ref_used">Lidar %1$s used; its height is %2$s m from the receiver\'s.</string>
     <string name="mapping_map_ref_datum">That is large: the two probably use different height datums.</string>
     <string name="mapping_map_ref_partial">Lidar %1$s covers too little of this road and was not used.</string>
+    <string name="mapping_role_title">THIS RECORDING IS</string>
+    <string name="mapping_role_center">Centre</string>
+    <string name="mapping_role_left">Left edge</string>
+    <string name="mapping_role_right">Right edge</string>
+    <string name="mapping_role_hint">Centre: drive the middle of the track for the line. Edge: drive with the outer wheels on the edge line, one side per recording, for the track width. Tap the role of a recording to change it.</string>
+    <string name="mapping_map_width">Width from %1$d left and %2$d right edge passes.</string>
+    <string name="mapping_map_width_one_side">Only one edge was driven: drive the other edge too for the full width.</string>
     <string name="mapping_exported">Saved.</string>
     <string name="mapping_export_failed">Could not save the file.</string>
     <string name="mapping_delete_title">Delete this recording?</string>

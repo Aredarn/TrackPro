@@ -86,6 +86,22 @@ class MappingDaoTest {
     }
 
     @Test
+    fun aRecordingIsACentrePassUntilItsRoleIsChanged() = runBlocking<Unit> {
+        val dao = database.db.mappingDao()
+        val id = dao.insertSession(session(1_000))
+        assertEquals("CENTER", dao.getSession(id)!!.role)
+
+        dao.updateRole(id, "LEFT_EDGE")
+        assertEquals("LEFT_EDGE", dao.getSession(id)!!.role)
+        // The role is stored with the session and does not touch the rest of it.
+        assertEquals("M10Q", dao.getSession(id)!!.receiver)
+
+        val other = dao.insertSession(session(2_000).copy(role = "RIGHT_EDGE"))
+        assertEquals("RIGHT_EDGE", dao.getSession(other)!!.role)
+        assertEquals("LEFT_EDGE", dao.getSession(id)!!.role)
+    }
+
+    @Test
     fun mappingSessionsDoNotAppearAmongDriveSessions() = runBlocking<Unit> {
         database.db.mappingDao().insertSession(session(1_000))
         assertTrue(database.db.syncDao().getFinishedTrackSessions().isEmpty())

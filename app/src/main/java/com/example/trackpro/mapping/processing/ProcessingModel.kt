@@ -39,9 +39,23 @@ data class ProcessingConfig(
     val weakLateralSpreadM: Double = 2.5,
     val weakElevationSpreadM: Double = 1.5,
     val reference: ElevationReference? = null,
+    /**
+     * The car's width. An edge pass drives with the outer wheels on the edge line, so the antenna
+     * runs half a car width inside it: the edge is that much further out than the path.
+     */
+    val vehicleWidthM: Double = 1.8,
+    /** Edges vary faster than the centreline does (a widening, a kerb): they are smoothed less. */
+    val edgeWavelengthM: Double = 10.0,
     /** With a [reference]: below this wavelength the recording rules, above it the reference does. */
     val referenceCrossoverM: Double = 300.0
 )
+
+/**
+ * What a recording is for. The centreline follows the centre passes only; a pass driven at the left
+ * or right edge of the track (outer wheels on the edge line) is what the width is measured from.
+ * Left and right are as the driver sees them, in the direction that pass was driven.
+ */
+enum class PassRole { CENTER, LEFT_EDGE, RIGHT_EDGE }
 
 enum class WeakReason { FEW_PASSES, WIDE_LATERAL_SPREAD, WIDE_ELEVATION_SPREAD }
 
@@ -66,7 +80,10 @@ data class TrackStation(
     val lateralSpreadM: Double,
     val elevationSpreadM: Double,
     val leftExtentM: Double,
-    val rightExtentM: Double
+    val rightExtentM: Double,
+    /** Centreline to the left and right track edge, metres; NaN where no edge pass was driven. */
+    val leftWidthM: Double = Double.NaN,
+    val rightWidthM: Double = Double.NaN
 )
 
 data class ProcessedTrack(
@@ -81,7 +98,10 @@ data class ProcessedTrack(
      */
     val referenceOffsetM: Double?,
     /** How many stations took their curvature from the Doppler heading rather than from positions. */
-    val headingBasedShare: Double
+    val headingBasedShare: Double,
+    /** Edge passes the width came from (a pass driven against the line counts for the other side). */
+    val leftEdgePasses: Int = 0,
+    val rightEdgePasses: Int = 0
 ) {
     val lengthM: Double get() = stations.lastOrNull()?.sM ?: 0.0
 }

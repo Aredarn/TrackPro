@@ -77,7 +77,7 @@ class MappingSessionController(
     val overflowed: StateFlow<Long> get() = link.overflowed
 
     /** Returns whether a session is now recording. */
-    suspend fun start(name: String): Boolean = lock.withLock {
+    suspend fun start(name: String, role: String = "CENTER"): Boolean = lock.withLock {
         if (_state.value != MappingState.Idle) return false
         _startError.value = null
         precondition()?.let { _startError.value = it; return false }
@@ -87,7 +87,7 @@ class MappingSessionController(
         var recording = false
         var held = false
         try {
-            val id = recorder.start(name, receiver, rateHz, link.fixes) { link.health.value }
+            val id = recorder.start(name, receiver, rateHz, link.fixes, role) { link.health.value }
             recording = true
             foreground.acquire()
             held = true

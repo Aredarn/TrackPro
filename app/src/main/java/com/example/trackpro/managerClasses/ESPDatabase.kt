@@ -52,7 +52,7 @@ import com.example.trackpro.dataClasses.VehicleInformationData
     DragPublication::class,
     MappingSessionData::class,
     MappingFixData::class
-], version = 12, exportSchema = true)
+], version = 13, exportSchema = true)
 abstract class ESPDatabase : RoomDatabase() {
     abstract fun sessionDataDao(): SessionDataDao
     abstract fun rawGPSDataDao(): RawGPSDataDao
@@ -311,6 +311,17 @@ abstract class ESPDatabase : RoomDatabase() {
         }
 
         /**
+         * v12 -> v13: what a mapping recording is for (centre line or an edge pass, which gives the
+         * track width). NOT NULL with a CENTER default, which the entity declares too, so every
+         * recording made before it reads as the centre pass it was.
+         */
+        private val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `mapping_session` ADD COLUMN `role` TEXT NOT NULL DEFAULT 'CENTER'")
+            }
+        }
+
+        /**
          * Every migration, in order. This is the single list the production database is
          * built with; the instrumented migration tests run exactly the same array so a
          * migration can't be tested but forgotten here, or vice versa.
@@ -326,7 +337,8 @@ abstract class ESPDatabase : RoomDatabase() {
             MIGRATION_8_9,
             MIGRATION_9_10,
             MIGRATION_10_11,
-            MIGRATION_11_12
+            MIGRATION_11_12,
+            MIGRATION_12_13
         )
 
         fun getInstance(context: Context): ESPDatabase {

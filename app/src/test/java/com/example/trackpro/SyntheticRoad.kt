@@ -56,6 +56,8 @@ class SyntheticRoad(
 
     class Run(
         val laneOffsetM: Double = 0.0,
+        /** Lane offset that varies along the road (a track that widens); wins over [laneOffsetM]. */
+        val laneOffsetFn: ((Double) -> Double)? = null,
         /** Std dev of the receiver's own slowly varying position error, per axis. */
         val positionBiasM: Double = 0.8,
         val positionNoiseM: Double = 0.15,
@@ -101,7 +103,7 @@ class SyntheticRoad(
         while (if (run.reverse) s > run.fromM else s < end) {
             val i = idx(s)
             val v = 18.0 + 6.0 * sin(2 * PI * s / 350.0)
-            val lane = run.laneOffsetM + wander(s)
+            val lane = (run.laneOffsetFn?.invoke(s) ?: run.laneOffsetM) + wander(s)
             val nx = -sin(theta[i]); val ny = cos(theta[i])
             val px = x[i] + lane * nx + biasX(s) + rng.nextGaussian() * run.positionNoiseM
             val py = y[i] + lane * ny + biasY(s) + rng.nextGaussian() * run.positionNoiseM

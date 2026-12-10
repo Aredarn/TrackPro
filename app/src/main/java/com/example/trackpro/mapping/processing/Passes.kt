@@ -20,7 +20,8 @@ internal class Pass(
     val heading: DoubleArray,
     val headVar: DoubleArray,
     /** Seconds since the pass's first fix, from the receiver's own time of week. */
-    val tSec: DoubleArray
+    val tSec: DoubleArray,
+    val role: PassRole = PassRole.CENTER
 ) {
     val size: Int get() = x.size
 
@@ -39,11 +40,14 @@ private const val MIN_FIXES = 20
  * the stream goes quiet or the position jumps (the stale first sample the pre-mapping sessions
  * stored sat 1.1 km from the rest), and, for a circuit, at every crossing of the start gate.
  */
-internal fun buildPasses(sessions: List<List<MappingFix>>, frame: LocalFrame, cfg: ProcessingConfig): List<Pass> {
+internal fun buildPasses(
+    sessions: List<List<MappingFix>>, frame: LocalFrame, cfg: ProcessingConfig, roles: List<PassRole>? = null
+): List<Pass> {
     val passes = ArrayList<Pass>()
     var gate: StartGate? = null
 
-    for (session in sessions) {
+    for ((sessionIndex, session) in sessions.withIndex()) {
+        val role = roles?.get(sessionIndex) ?: PassRole.CENTER
         val fixes = session.filter { cfg.gate.judge(it) == FixVerdict.OK }
         val n = fixes.size
         if (n < MIN_FIXES) continue
@@ -70,12 +74,12 @@ internal fun buildPasses(sessions: List<List<MappingFix>>, frame: LocalFrame, cf
                 if (gate == null) gate = StartGate.at(xs, ys, a, b)
                 val g = gate
                 if (g == null) {
-                    addPass(passes, fixes, xs, ys, a, b - 1, cfg)
+                    addPass(passes, fixes, xs, ys, a, b - 1, cfg, role)
                 } else {
-                    for ((from, to) in g.laps(xs, ys, a, b)) addPass(passes, fixes, xs, ys, from, to, cfg)
+                    for ((from, to) in g.laps(xs, ys, a, b)) addPass(passes, fixes, xs, ys, from, to, cfg, role)
                 }
             } else {
-                addPass(passes, fixes, xs, ys, a, b - 1, cfg)
+                addPass(passes, fixes, xs, ys, a, b - 1, cfg, role)
             }
         }
     }
@@ -84,7 +88,7 @@ internal fun buildPasses(sessions: List<List<MappingFix>>, frame: LocalFrame, cf
 
 private fun addPass(
     out: MutableList<Pass>, fixes: List<MappingFix>, xs: DoubleArray, ys: DoubleArray,
-    from: Int, toInclusive: Int, cfg: ProcessingConfig
+    from: Int, toInclusive: Int, cfg: ProcessingConfig, role: PassRole
 ) {
     val n = toInclusive - from + 1
     if (n < MIN_FIXES) return
@@ -109,7 +113,8 @@ private fun addPass(
             for (i in 1 until n) {
                 t[i] = t[i - 1] + Math.floorMod(fixes[from + i].iTowMs - fixes[from + i - 1].iTowMs, WEEK_MS) / 1000.0
             }
-        }
+        },
+        role = role
     )
     if (pass.lengthM() >= cfg.minPassLengthM) out.add(pass)
 }

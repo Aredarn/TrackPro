@@ -14,7 +14,7 @@ object ProcessedTrackExport {
 
     const val CSV_HEADER =
         "s_m,lat,lon,elevation_m,heading_deg,curvature_per_m,radius_m,passes," +
-            "lateral_spread_m,elevation_spread_m,left_extent_m,right_extent_m"
+            "lateral_spread_m,elevation_spread_m,left_extent_m,right_extent_m,left_width_m,right_width_m"
 
     fun toCsv(track: ProcessedTrack): String {
         val sb = StringBuilder(CSV_HEADER).append('\n')
@@ -31,7 +31,9 @@ object ProcessedTrackExport {
                 .append(num(s.lateralSpreadM, 3)).append(',')
                 .append(num(s.elevationSpreadM, 3)).append(',')
                 .append(num(s.leftExtentM, 3)).append(',')
-                .append(num(s.rightExtentM, 3)).append('\n')
+                .append(num(s.rightExtentM, 3)).append(',')
+                .append(num(s.leftWidthM, 2)).append(',')
+                .append(num(s.rightWidthM, 2)).append('\n')
         }
         return sb.toString()
     }

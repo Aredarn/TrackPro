@@ -21,6 +21,9 @@ interface MappingDao {
     @Query("UPDATE mapping_session SET endTime = :endTime, fixCount = :fixCount, missingEpochs = :missingEpochs WHERE id = :id")
     suspend fun finishSession(id: Long, endTime: Long, fixCount: Long, missingEpochs: Long)
 
+    @Query("UPDATE mapping_session SET role = :role WHERE id = :id")
+    suspend fun updateRole(id: Long, role: String)
+
     @Query("SELECT * FROM mapping_session ORDER BY startTime DESC")
     fun observeSessions(): Flow<List<MappingSessionData>>
 

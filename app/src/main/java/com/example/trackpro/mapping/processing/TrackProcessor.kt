@@ -38,22 +38,33 @@ object TrackProcessor {
      * [sessions] are the recordings in arrival order, each a list of fixes. Returns null if no
      * pass of usable length could be cut from them.
      */
-    fun process(sessions: List<List<MappingFix>>, cfg: ProcessingConfig = ProcessingConfig()): ProcessedTrack? {
+    fun process(
+        sessions: List<List<MappingFix>>,
+        cfg: ProcessingConfig = ProcessingConfig(),
+        /** What each session is: one per session, or none for all centre passes. */
+        roles: List<PassRole>? = null
+    ): ProcessedTrack? {
+        require(roles == null || roles.size == sessions.size) { "One role per session" }
         val first = sessions.asSequence().flatten()
             .firstOrNull { cfg.gate.judge(it) == com.example.trackpro.mapping.FixVerdict.OK } ?: return null
         val frame = LocalFrame(first.latitude, first.longitude)
-        val passes = buildPasses(sessions, frame, cfg)
+        val passes = buildPasses(sessions, frame, cfg, roles)
         if (passes.isEmpty()) return null
 
-        var ref = initialReference(passes, cfg) ?: return null
+        // The centreline follows the centre passes alone: a pass driven at an edge is an offset path,
+        // with a different radius in every bend. If only edges were driven, they are all there is.
+        val linePasses = passes.filter { it.role == PassRole.CENTER }.ifEmpty { passes }
+        var ref = initialReference(linePasses, cfg) ?: return null
         repeat(cfg.iterations) {
-            val samples = passes.mapNotNull { samplePass(it, ref, cfg) }
+            val samples = linePasses.mapNotNull { samplePass(it, ref, cfg) }
             if (samples.isEmpty()) return null
             ref = refine(ref, samples, cfg).first
         }
-        val samples = passes.mapNotNull { samplePass(it, ref, cfg) }
-        if (samples.isEmpty()) return null
-        return finish(frame, ref, samples, cfg)
+        val lineSamples = linePasses.mapNotNull { samplePass(it, ref, cfg) }
+        if (lineSamples.isEmpty()) return null
+        // Height is the same road whichever side it was driven on, so every pass counts for it.
+        val allSamples = passes.mapNotNull { samplePass(it, ref, cfg) }
+        return finish(frame, ref, lineSamples, allSamples, cfg)
     }
 
     // ── The working centreline ────────────────────────────────────────────────────────────
@@ -170,7 +181,10 @@ object TrackProcessor {
     internal class Sampled(
         val n: DoubleArray, val hVar: DoubleArray,
         val z: DoubleArray, val zVar: DoubleArray,
-        val dpsi: DoubleArray, val psiVar: DoubleArray
+        val dpsi: DoubleArray, val psiVar: DoubleArray,
+        val role: PassRole = PassRole.CENTER,
+        /** Driven against the centreline's direction. */
+        val reversed: Boolean = false
     )
 
     private fun samplePass(p: Pass, ref: Centerline, cfg: ProcessingConfig): Sampled? {
@@ -216,7 +230,8 @@ object TrackProcessor {
         }
         return Sampled(
             n = grid(nn), hVar = grid(hv), z = grid(z), zVar = grid(zv),
-            dpsi = grid(dpsi) { !dpsi[it].isNaN() }, psiVar = grid(pv) { !dpsi[it].isNaN() }
+            dpsi = grid(dpsi) { !dpsi[it].isNaN() }, psiVar = grid(pv) { !dpsi[it].isNaN() },
+            role = p.role, reversed = direction < 0
         )
     }
 
@@ -249,7 +264,20 @@ object TrackProcessor {
     private fun refine(ref: Centerline, samples: List<Sampled>, cfg: ProcessingConfig): Pair<Centerline, DoubleArray> {
         val k = ref.size
         val raw = DoubleArray(k) { Double.NaN }
-        for (i in 0 until k) raw[i] = consensus(samples, i) { it.n[i] to 1.0 / it.hVar[i] }
+        // Only edge passes, on both sides: their offsets form two clusters, and the median of two
+        // clusters sits on one of them. The line is the middle between the two sides' consensus.
+        val left = samples.filter { sideOf(it) > 0 }
+        val right = samples.filter { sideOf(it) < 0 }
+        val edgesOnly = samples.none { sideOf(it) == 0 } && left.isNotEmpty() && right.isNotEmpty()
+        for (i in 0 until k) {
+            raw[i] = if (edgesOnly) {
+                val a = consensus(left, i) { it.n[i] to 1.0 / it.hVar[i] }
+                val b = consensus(right, i) { it.n[i] to 1.0 / it.hVar[i] }
+                if (a.isNaN()) b else if (b.isNaN()) a else (a + b) / 2
+            } else {
+                consensus(samples, i) { it.n[i] to 1.0 / it.hVar[i] }
+            }
+        }
         if (cfg.closed) closeOffsets(raw)
         var offset = WhittakerSmoother.lowPass(raw, cfg.shapeWavelengthM, cfg.stepM, cfg.closed)
         if (offset.any { it.isNaN() }) offset = DoubleArray(k) { if (offset[it].isNaN()) 0.0 else offset[it] }
@@ -287,7 +315,9 @@ object TrackProcessor {
 
     // ── The finished track ────────────────────────────────────────────────────────────────
 
-    private fun finish(frame: LocalFrame, previous: Centerline, samples: List<Sampled>, cfg: ProcessingConfig): ProcessedTrack {
+    private fun finish(
+        frame: LocalFrame, previous: Centerline, samples: List<Sampled>, all: List<Sampled>, cfg: ProcessingConfig
+    ): ProcessedTrack {
         val (line, offset) = refine(previous, samples, cfg)
         val k = line.size
         val step = cfg.stepM
@@ -341,7 +371,8 @@ object TrackProcessor {
         else curvatureFromHeading.count { !it.isNaN() }.toDouble() / k
 
         // Height: per-pass drift out, consensus, smoothing, then the optional reference.
-        val heights = fuseHeights(samples, line, frame, cfg)
+        val heights = fuseHeights(all, line, frame, cfg)
+        val edges = edgeWidths(all, offset, cfg)
 
         val stations = List(k) { i ->
             val math = if (psi[i].isNaN()) lineAngles[i] else psi[i]
@@ -357,17 +388,60 @@ object TrackProcessor {
                 lateralSpreadM = lateralSpread[i],
                 elevationSpreadM = heights.spread[i],
                 leftExtentM = left[i],
-                rightExtentM = right[i]
+                rightExtentM = right[i],
+                leftWidthM = edges.left[i],
+                rightWidthM = edges.right[i]
             )
         }
         return ProcessedTrack(
             stations = stations,
-            passCount = samples.size,
+            passCount = all.size,
             closed = closed,
             weakSpans = weakSpans(stations, cfg),
             referenceOffsetM = heights.referenceOffset,
-            headingBasedShare = headingShare
+            headingBasedShare = headingShare,
+            leftEdgePasses = edges.leftPasses,
+            rightEdgePasses = edges.rightPasses
         )
+    }
+
+    private class Edges(val left: DoubleArray, val right: DoubleArray, val leftPasses: Int, val rightPasses: Int)
+
+    /**
+     * How far each track edge is from the centreline. The edge passes' offsets from the finished
+     * line, by robust consensus and light smoothing, plus half a car width: the antenna ran that far
+     * inside the edge line. Only where an edge pass actually was; no value is invented between.
+     */
+    private fun edgeWidths(all: List<Sampled>, offset: DoubleArray, cfg: ProcessingConfig): Edges {
+        val k = offset.size
+        val left = all.filter { sideOf(it) > 0 }
+        val right = all.filter { sideOf(it) < 0 }
+
+        fun edge(group: List<Sampled>, sign: Int): DoubleArray {
+            val none = DoubleArray(k) { Double.NaN }
+            if (group.isEmpty()) return none
+            val raw = DoubleArray(k) { i -> consensus(group, i) { (it.n[i] - offset[i]) to 1.0 / it.hVar[i] } }
+            val smooth = WhittakerSmoother.lowPass(raw, cfg.edgeWavelengthM, cfg.stepM, cfg.closed)
+            return DoubleArray(k) { i ->
+                if (!hasDataNear(raw, i, EDGE_REACH)) Double.NaN
+                else (sign * smooth[i] + cfg.vehicleWidthM / 2).takeIf { it >= 0.0 } ?: Double.NaN
+            }
+        }
+        return Edges(edge(left, 1), edge(right, -1), left.size, right.size)
+    }
+
+    /**
+     * +1: the pass was driven at the left of the centreline's direction, -1: at the right, 0: a centre
+     * pass. A pass driven against the line has its own left on the line's right.
+     */
+    private fun sideOf(s: Sampled): Int {
+        val driver = when (s.role) { PassRole.LEFT_EDGE -> 1; PassRole.RIGHT_EDGE -> -1; PassRole.CENTER -> 0 }
+        return if (s.reversed) -driver else driver
+    }
+
+    private fun hasDataNear(values: DoubleArray, i: Int, reach: Int): Boolean {
+        for (j in max(0, i - reach)..min(values.size - 1, i + reach)) if (!values[j].isNaN()) return true
+        return false
     }
 
     private class Heights(val z: DoubleArray, val spread: DoubleArray, val referenceOffset: Double?)
@@ -541,6 +615,7 @@ object TrackProcessor {
     private const val MIN_SAMPLES = 10
     private const val MAX_INTERP_GAP_M = 15.0
     private const val MIN_WEAK_SPAN_M = 10.0
+    private const val EDGE_REACH = 15
     private const val MAX_CLOSURE_HEIGHT_M = 15.0
     private const val MAX_CLOSURE_OFFSET_M = 3.0
     private const val CLOSURE_SPAN = 5

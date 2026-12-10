@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -53,6 +55,7 @@ import com.example.trackpro.components.KeepScreenOn
 import com.example.trackpro.components.PaddockCard
 import com.example.trackpro.components.Readout
 import com.example.trackpro.components.ScreenScaffold
+import com.example.trackpro.components.ToggleChip
 import com.example.trackpro.components.pressable
 import com.example.trackpro.components.SegmentBar
 import com.example.trackpro.dataClasses.MappingSessionData
@@ -66,6 +69,7 @@ import com.example.trackpro.mapping.MappingState
 import com.example.trackpro.mapping.FixVerdict
 import com.example.trackpro.mapping.processing.ImportFailure
 import com.example.trackpro.mapping.processing.ImportResult
+import com.example.trackpro.mapping.processing.PassRole
 import com.example.trackpro.mapping.processing.ProcessedTrackExport
 import com.example.trackpro.mapping.processing.ReferenceImport
 import com.example.trackpro.mapping.processing.ReferenceInfo
@@ -106,7 +110,9 @@ data class MappingUiState(
     /** Recordings ticked for a combined map. */
     val selectedIds: Set<Long> = emptySet(),
     /** Imported lidar references, newest first. */
-    val references: List<ReferenceInfo> = emptyList()
+    val references: List<ReferenceInfo> = emptyList(),
+    /** What the next recording is for. */
+    val role: PassRole = PassRole.CENTER
 )
 
 /**
@@ -207,6 +213,7 @@ fun MappingScreen(
     // -- Export: the system's own save dialog, so no storage permission and no FileProvider.
     var pending by remember { mutableStateOf<List<MappingSessionData>>(emptyList()) }
     var selected by remember { mutableStateOf(setOf<Long>()) }
+    var role by remember { mutableStateOf(PassRole.CENTER) }
     val combinedName = stringResource(R.string.mapping_combined_name, selected.size)
     val saved = stringResource(R.string.mapping_exported)
     val failed = stringResource(R.string.mapping_export_failed)
@@ -214,6 +221,8 @@ fun MappingScreen(
     val processing = stringResource(R.string.mapping_processing)
     val mapEmpty = stringResource(R.string.mapping_map_empty)
     val mapSaved = stringResource(R.string.mapping_map_saved)
+    val mapWidth = stringResource(R.string.mapping_map_width)
+    val mapWidthOneSide = stringResource(R.string.mapping_map_width_one_side)
     val mapRefUsed = stringResource(R.string.mapping_map_ref_used)
     val mapRefDatum = stringResource(R.string.mapping_map_ref_datum)
     val mapRefPartial = stringResource(R.string.mapping_map_ref_partial)
@@ -236,8 +245,9 @@ fun MappingScreen(
                         // The newest imported lidar profile that actually covers where this road starts.
                         val start = sets.firstNotNullOfOrNull { fixes -> fixes.firstOrNull { ProcessingConfig().gate.judge(it) == FixVerdict.OK } }
                         val reference = start?.let { store.bestFor(it.latitude, it.longitude) }
+                        val roles = sessionsToExport.map { runCatching { PassRole.valueOf(it.role) }.getOrDefault(PassRole.CENTER) }
                         val track = TrackProcessor.process(
-                            sets, ProcessingConfig(closed = loops * 2 > sets.size, reference = reference?.second)
+                            sets, ProcessingConfig(closed = loops * 2 > sets.size, reference = reference?.second), roles
                         ) ?: return@runCatching mapEmpty
                         val name = if (sessionsToExport.size == 1) sessionsToExport[0].name else combinedName
                         val text = if (format == MappingExportFormat.MAP_CSV) ProcessedTrackExport.toCsv(track)
@@ -253,7 +263,13 @@ fun MappingScreen(
                             else -> "\n" + String.format(mapRefUsed, reference.first.name, String.format(Locale.US, "%+.1f", offset)) +
                                 if (kotlin.math.abs(offset) > LARGE_DATUM_OFFSET_M) " " + mapRefDatum else ""
                         }
-                        return@runCatching summary + lidar
+                        val width = when {
+                            track.leftEdgePasses > 0 && track.rightEdgePasses > 0 ->
+                                "\n" + String.format(mapWidth, track.leftEdgePasses, track.rightEdgePasses)
+                            track.leftEdgePasses + track.rightEdgePasses > 0 -> "\n" + mapWidthOneSide
+                            else -> ""
+                        }
+                        return@runCatching summary + width + lidar
                     } else {
                         val first = sessionsToExport[0]
                         if (format == MappingExportFormat.GPX) MappingExport.toGpx(first.name, sets[0]) else MappingExport.toCsv(sets[0])
@@ -287,12 +303,13 @@ fun MappingScreen(
             elapsedMs = elapsed, sessions = sessions,
             // Only finished recordings can be combined; the one still running is not offered.
             references = references,
+            role = role,
             selectedIds = selected.intersect(sessions.filter { it.id != currentSessionId }.map { it.id }.toSet())
         ),
         onBack = onBack,
         onStart = {
             scope.launch {
-                val started = controller.start(defaultName)
+                val started = controller.start(defaultName, role.name)
                 if (!started && controller.startError.value == MappingStartError.NO_PERMISSION) {
                     onRequestBluetoothPermission()
                 }
@@ -300,6 +317,11 @@ fun MappingScreen(
         },
         onStop = { scope.launch { controller.stop() } },
         onOpenSettings = onOpenSettings,
+        onRoleChange = { role = it },
+        onCycleRole = { session ->
+            val next = PassRole.entries[(PassRole.entries.indexOf(runCatching { PassRole.valueOf(session.role) }.getOrDefault(PassRole.CENTER)) + 1) % PassRole.entries.size]
+            scope.launch(Dispatchers.IO) { app.database.mappingDao().updateRole(session.id, next.name) }
+        },
         onImportReference = { importer.launch(arrayOf("*/*")) },
         onDeleteReference = { refToDelete = it },
         onToggleSelect = { id -> selected = if (id in selected) selected - id else selected + id },
@@ -366,7 +388,9 @@ fun MappingContent(
     onClearSelection: () -> Unit = {},
     onExportSelected: (MappingExportFormat) -> Unit = {},
     onImportReference: () -> Unit = {},
-    onDeleteReference: (ReferenceInfo) -> Unit = {}
+    onDeleteReference: (ReferenceInfo) -> Unit = {},
+    onRoleChange: (PassRole) -> Unit = {},
+    onCycleRole: (MappingSessionData) -> Unit = {}
 ) {
     val recording = ui.state is MappingState.Recording || ui.state is MappingState.Stopping
     val currentId = (ui.state as? MappingState.Recording)?.sessionId
@@ -388,7 +412,7 @@ fun MappingContent(
                 .padding(horizontal = Spacing.gutter)
         ) {
             Spacer(Modifier.height(Spacing.md))
-            if (recording) RecordingPanel(ui, onStop) else IdlePanel(ui, onStart, onOpenSettings)
+            if (recording) RecordingPanel(ui, onStop) else IdlePanel(ui, onStart, onOpenSettings, onRoleChange)
 
             Text(
                 stringResource(R.string.mapping_recordings),
@@ -424,6 +448,7 @@ fun MappingContent(
                         session, busy = session.id == currentId,
                         selected = session.id in ui.selectedIds,
                         onToggleSelect = { onToggleSelect(session.id) },
+                        onCycleRole = { onCycleRole(session) },
                         onExport = onExport, onDelete = onDelete
                     )
                     Spacer(Modifier.height(Spacing.md))
@@ -436,7 +461,7 @@ fun MappingContent(
 }
 
 @Composable
-private fun IdlePanel(ui: MappingUiState, onStart: () -> Unit, onOpenSettings: () -> Unit) {
+private fun IdlePanel(ui: MappingUiState, onStart: () -> Unit, onOpenSettings: () -> Unit, onRoleChange: (PassRole) -> Unit) {
     PaddockCard {
         Text(
             stringResource(R.string.mapping_intro),
@@ -464,6 +489,22 @@ private fun IdlePanel(ui: MappingUiState, onStart: () -> Unit, onOpenSettings: (
             )
         }
     }
+
+    Spacer(Modifier.height(Spacing.md))
+    Text(stringResource(R.string.mapping_role_title), style = TrackProType.label, color = TrackProTheme.colors.markingDim)
+    Spacer(Modifier.height(Spacing.sm))
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        PassRole.entries.forEach { r ->
+            ToggleChip(
+                text = roleLabel(r),
+                selected = ui.role == r,
+                onClick = { onRoleChange(r) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+    Spacer(Modifier.height(Spacing.xs))
+    Text(stringResource(R.string.mapping_role_hint), style = TrackProType.label, color = TrackProTheme.colors.markingDim)
 
     ui.startError?.let { error ->
         Spacer(Modifier.height(Spacing.md))
@@ -608,6 +649,7 @@ private fun SessionRow(
     busy: Boolean,
     selected: Boolean,
     onToggleSelect: () -> Unit,
+    onCycleRole: () -> Unit,
     onExport: (MappingSessionData, MappingExportFormat) -> Unit,
     onDelete: (MappingSessionData) -> Unit
 ) {
@@ -632,6 +674,17 @@ private fun SessionRow(
                     ) + if (session.endTime == null && !busy) " \u00b7 " + stringResource(R.string.mapping_unclosed) else "",
                     style = TrackProType.label,
                     color = if (closed) TrackProTheme.colors.markingDim else TrackProTheme.colors.deltaBad
+                )
+                // Tap to change what this recording is for (a recording often turns out to be the other kind).
+                val sessionRole = runCatching { PassRole.valueOf(session.role) }.getOrDefault(PassRole.CENTER)
+                Text(
+                    text = roleLabel(sessionRole).uppercase(),
+                    style = TrackProType.label,
+                    color = if (sessionRole == PassRole.CENTER) TrackProTheme.colors.markingDim else TrackProTheme.colors.accent,
+                    modifier = Modifier
+                        .pressable(onClick = { if (!busy) onCycleRole() }, scale = 0.94f)
+                        .heightIn(min = 40.dp)
+                        .wrapContentHeight(Alignment.CenterVertically)
                 )
             }
             // A full-size target; the recording that is still running cannot be combined.
@@ -764,6 +817,13 @@ private fun ReferenceSection(
         compact = true,
         modifier = Modifier.fillMaxWidth()
     )
+}
+
+@Composable
+private fun roleLabel(role: PassRole): String = when (role) {
+    PassRole.CENTER -> stringResource(R.string.mapping_role_center)
+    PassRole.LEFT_EDGE -> stringResource(R.string.mapping_role_left)
+    PassRole.RIGHT_EDGE -> stringResource(R.string.mapping_role_right)
 }
 
 @Composable

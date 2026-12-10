@@ -1,7 +1,7 @@
 # Pályatérképező adatnaplózó (Assetto Corsa pályákhoz) – lehetőségek
 
 Ág: `feature/track-mapping-logger` (a `feature/ai-assists` csúcsáról indítva).
-Állapot: **B + D kiválasztva** (2026-12-10); a 7–9. fejezet a telefon adataiból készült mérés, baud-költségvetés és felépítés. Kész (1. fázis, app-oldal, `app/.../mapping/`): UBX-keretolvasó, NAV-PVT dekóder, `MappingFix`, minőségkapu, kiesés-számláló, GPX/CSV export, 20 egységteszt. 2. fázis kész: `BluetoothMappingClient` (nyers UBX a Bluetooth-on, `MODE:MAP`), `mapping_session` + `mapping_fix` Room-táblák (DB 12-es verzió, migráció, séma), `MappingRecorder`. 3. fázis kész: felvétel képernyő és a normál GPS-szolgáltató átadása. 4. fázis kész (a 11. fejezet): utófeldolgozás (D), `mapping/processing/`. Kész a firmware (`TrackPro_ESP`, `feature/map-mode`), a több felvétel összevonása és a lidar import. Hátra van: a firmware padtesztje valódi eszközön, valódi UBX-felvételen való hangolás és validálás, pályaszélesség, barométer/IMU.
+Állapot: **B + D kiválasztva** (2026-12-10); a 7–9. fejezet a telefon adataiból készült mérés, baud-költségvetés és felépítés. Kész (1. fázis, app-oldal, `app/.../mapping/`): UBX-keretolvasó, NAV-PVT dekóder, `MappingFix`, minőségkapu, kiesés-számláló, GPX/CSV export, 20 egységteszt. 2. fázis kész: `BluetoothMappingClient` (nyers UBX a Bluetooth-on, `MODE:MAP`), `mapping_session` + `mapping_fix` Room-táblák (DB 12-es verzió, migráció, séma), `MappingRecorder`. 3. fázis kész: felvétel képernyő és a normál GPS-szolgáltató átadása. 4. fázis kész (a 11. fejezet): utófeldolgozás (D), `mapping/processing/`. Kész a firmware (`TrackPro_ESP`, `feature/map-mode`), a több felvétel összevonása és a lidar import. Kész a pályaszélesség is (a 11. fejezet vége). Hátra van: a firmware padtesztje valódi eszközön, valódi UBX-felvételen való hangolás és validálás, barométer/IMU.
 
 ## 1. Mi a valódi probléma?
 
@@ -264,8 +264,8 @@ több menettel még nem validáltam;** a szintetikus számok a hibamodell helyes
   csak 1000 m alatt van kitöltve (efölött a görbület a becslés zaján belül van).
 - **Datumok:** egy feldolgozásba ne keverj telefon (ellipszoid) és ESP32 (tengerszint) magasságot: a lassú
   sodródás levonása a különbséget átlagolná. Egy vevő, egy datum.
-- **Oldaldőlés (banking) és szélesség:** a banking IMU nélkül nem mérhető. A `leftExtentM`/`rightExtentM` a menetek
-  tényleges kiterjedése a középvonaltól; csak akkor szélesség, ha a pálya két szélét is végigvezetted.
+- **Oldaldőlés (banking):** IMU nélkül nem mérhető. A `leftExtentM`/`rightExtentM` a menetek tényleges kiterjedése
+  a középvonaltól; a szélességet a szélső menetek adják (lásd lent).
 - **Alapértékek:** a kapu határértékei (3 m / 6 m / 3,0) és a hullámhosszak (20 / 30 / 400 m) kezdőértékek;
   az első valódi 25 Hz-es felvételből kell hangolni (`ProcessingConfig`).
 - **Több felvétel:** a felvételek sorában kijelölhetők, és egy térképpé vonhatók össze (ez adja a legjobb
@@ -288,3 +288,25 @@ szélességgel, hosszúsággal és magassággal (méter, tengerszint felett). A 
 - A referencia fájlként tárolódik az app mappájában (nincs adatbázis-változás), egy fájl egy referencia.
 - Nincs raszteres (GeoTIFF/ASC) DEM-import: az formátum- és vetületkezelést kíván (Magyarországon gyakran EOV).
   Ha a lidar rasztert egy GIS-ben mintavételezed az útvonal mentén, az a fenti formátumok egyikében jó.
+
+### Pályaszélesség: szélső menetek
+
+Az Assetto Corsa-nak a pálya két széle kell, nem csak a középvonal. Minden felvételnek van **szerepe**: *Közép*,
+*Bal szél* vagy *Jobb szél* (felvétel indítása előtt választható, a sorban a feliratra koppintva átállítható;
+adatbázis 13-as verzió, a régi felvételek Közép).
+
+- **Vezetés:** a külső kerekekkel a szélvonalon, felvételenként egy oldalt, ugyanabban az irányban, mint a
+  középső menetek (a bal/jobb mindig a vezető szemszöge; az ellenkező irányban vezetett menet a másik oldalra
+  számít, ezt a feldolgozó kezeli).
+- **Középvonal:** csak a Közép menetekből készül. A szélső menetek más sugarú, eltolt pályák, és ha többen vannak,
+  a medián a szélre ugrik: szintetikusan 3 középső és 5 bal + 1 jobb szélső menettel a vonal hibája 0,35 m, ha a
+  szerepek meg vannak jelölve, és 3,04 m, ha nem.
+- **Csak szélső menetek:** a vonal a két oldal konszenzusának közepe (a két szél kétmóduszú adat, a medián az
+  egyiken ülne).
+- **Szélesség:** az élek eltolása a kész vonaltól, robusztus konszenzussal és enyhe simítással (10 m), plusz fél
+  autószélesség (`vehicleWidthM`, 1,8 m), mert az antenna ennyivel a szélvonalon belül fut. A `left_width_m` és
+  `right_width_m` oszlop (és a térkép-export üzenete) csak ott ad értéket, ahol szélső menet volt; ha csak az egyik
+  szél van meg, a másik üres, és az app szól.
+- **Pontosság (szintetikus, 3+3 szélső menet, 8 m-ről 11 m-re táguló út):** bal 0,65 m, jobb 0,75 m, együtt 0,61 m
+  RMS hiba; a kiszélesedést 3,9 m-nek méri a valódi 3,0 helyett. A hibát a menetenkénti vevőeltolás adja, ezért
+  több szélső menet (és később RTK) jobb. Rossz oldalra megjelölt menet nem ad hamis szélességet, hanem üres értéket.

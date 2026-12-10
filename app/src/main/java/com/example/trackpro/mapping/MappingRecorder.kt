@@ -66,6 +66,8 @@ class MappingRecorder(
         receiver: String?,
         rateHz: Int,
         fixes: Flow<MappingFix>,
+        /** A [com.example.trackpro.mapping.processing.PassRole] name. */
+        role: String = "CENTER",
         health: () -> MappingLinkHealth
     ): Long {
         check(job == null) { "A mapping session is already being recorded" }
@@ -76,7 +78,7 @@ class MappingRecorder(
         sessionId = dao.insertSession(
             MappingSessionData(
                 startTime = now(), endTime = null, name = name, receiver = receiver,
-                rateHz = rateHz, fixCount = 0, missingEpochs = 0
+                rateHz = rateHz, fixCount = 0, missingEpochs = 0, role = role
             )
         )
         job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
