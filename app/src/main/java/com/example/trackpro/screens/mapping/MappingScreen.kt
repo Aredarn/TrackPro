@@ -1,6 +1,7 @@
 package com.example.trackpro.screens.mapping
 
 import android.annotation.SuppressLint
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,7 +63,13 @@ import com.example.trackpro.mapping.MappingLinkHealth
 import com.example.trackpro.mapping.MappingProgress
 import com.example.trackpro.mapping.MappingStartError
 import com.example.trackpro.mapping.MappingState
+import com.example.trackpro.mapping.FixVerdict
+import com.example.trackpro.mapping.processing.ImportFailure
+import com.example.trackpro.mapping.processing.ImportResult
 import com.example.trackpro.mapping.processing.ProcessedTrackExport
+import com.example.trackpro.mapping.processing.ReferenceImport
+import com.example.trackpro.mapping.processing.ReferenceInfo
+import com.example.trackpro.mapping.processing.ReferenceStore
 import com.example.trackpro.mapping.processing.ProcessingConfig
 import com.example.trackpro.mapping.processing.TrackProcessor
 import com.example.trackpro.mapping.processing.looksLikeLoop
@@ -75,6 +83,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -95,7 +104,9 @@ data class MappingUiState(
     val elapsedMs: Long = 0,
     val sessions: List<MappingSessionData> = emptyList(),
     /** Recordings ticked for a combined map. */
-    val selectedIds: Set<Long> = emptySet()
+    val selectedIds: Set<Long> = emptySet(),
+    /** Imported lidar references, newest first. */
+    val references: List<ReferenceInfo> = emptyList()
 )
 
 /**
@@ -150,6 +161,49 @@ fun MappingScreen(
         remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()) }
     )
 
+    // -- Lidar references: plain files in the app's own folder, no storage permission needed.
+    val store = remember { ReferenceStore(File(context.filesDir, "mapping_references")) }
+    var references by remember { mutableStateOf<List<ReferenceInfo>>(emptyList()) }
+    LaunchedEffect(Unit) { references = withContext(Dispatchers.IO) { store.list() } }
+    var refToDelete by remember { mutableStateOf<ReferenceInfo?>(null) }
+    val refImported = stringResource(R.string.mapping_ref_imported)
+    val refErrors = mapOf(
+        ImportFailure.UNSUPPORTED_FORMAT to stringResource(R.string.mapping_ref_err_unsupported),
+        ImportFailure.NO_ELEVATION to stringResource(R.string.mapping_ref_err_no_elevation),
+        ImportFailure.TOO_FEW_POINTS to stringResource(R.string.mapping_ref_err_few),
+        ImportFailure.BAD_COORDINATES to stringResource(R.string.mapping_ref_err_coords)
+    )
+    val refTooBig = stringResource(R.string.mapping_ref_err_big)
+    val refUnreadable = stringResource(R.string.mapping_ref_err_read)
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val message = withContext(Dispatchers.IO) {
+                runCatching {
+                    var displayName = "lidar"
+                    var size = -1L
+                    context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                        if (c.moveToFirst()) {
+                            c.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { displayName = c.getString(it) ?: displayName }
+                            c.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 }?.let { size = c.getLong(it) }
+                        }
+                    }
+                    if (size > MAX_REFERENCE_BYTES) return@runCatching refTooBig
+                    val text = context.contentResolver.openInputStream(uri)!!.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    when (val result = ReferenceImport.parse(text)) {
+                        is ImportResult.Failed -> refErrors.getValue(result.reason)
+                        is ImportResult.Ok -> {
+                            val info = store.save(displayName.substringBeforeLast('.'), result.points)
+                            references = store.list()
+                            String.format(refImported, info.name, info.pointCount)
+                        }
+                    }
+                }.getOrDefault(refUnreadable)
+            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
     // -- Export: the system's own save dialog, so no storage permission and no FileProvider.
     var pending by remember { mutableStateOf<List<MappingSessionData>>(emptyList()) }
     var selected by remember { mutableStateOf(setOf<Long>()) }
@@ -160,6 +214,9 @@ fun MappingScreen(
     val processing = stringResource(R.string.mapping_processing)
     val mapEmpty = stringResource(R.string.mapping_map_empty)
     val mapSaved = stringResource(R.string.mapping_map_saved)
+    val mapRefUsed = stringResource(R.string.mapping_map_ref_used)
+    val mapRefDatum = stringResource(R.string.mapping_map_ref_datum)
+    val mapRefPartial = stringResource(R.string.mapping_map_ref_partial)
 
     fun export(uri: android.net.Uri?, format: MappingExportFormat) {
         val sessionsToExport = pending
@@ -176,15 +233,27 @@ fun MappingScreen(
                         // Several recordings go in as separate recordings: every lap and run of every
                         // day is one pass, so each day's receiver error averages out against the others.
                         val loops = sets.count { looksLikeLoop(it) }
-                        val track = TrackProcessor.process(sets, ProcessingConfig(closed = loops * 2 > sets.size))
-                            ?: return@runCatching mapEmpty
+                        // The newest imported lidar profile that actually covers where this road starts.
+                        val start = sets.firstNotNullOfOrNull { fixes -> fixes.firstOrNull { ProcessingConfig().gate.judge(it) == FixVerdict.OK } }
+                        val reference = start?.let { store.bestFor(it.latitude, it.longitude) }
+                        val track = TrackProcessor.process(
+                            sets, ProcessingConfig(closed = loops * 2 > sets.size, reference = reference?.second)
+                        ) ?: return@runCatching mapEmpty
                         val name = if (sessionsToExport.size == 1) sessionsToExport[0].name else combinedName
                         val text = if (format == MappingExportFormat.MAP_CSV) ProcessedTrackExport.toCsv(track)
                         else ProcessedTrackExport.toGeoJson(name, track)
                         context.contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
-                        return@runCatching String.format(
+                        val summary = String.format(
                             mapSaved, track.passCount, String.format(Locale.US, "%.2f", track.lengthM / 1000), track.weakSpans.size
                         )
+                        val offset = track.referenceOffsetM
+                        val lidar = when {
+                            reference == null -> ""
+                            offset == null -> "\n" + String.format(mapRefPartial, reference.first.name)
+                            else -> "\n" + String.format(mapRefUsed, reference.first.name, String.format(Locale.US, "%+.1f", offset)) +
+                                if (kotlin.math.abs(offset) > LARGE_DATUM_OFFSET_M) " " + mapRefDatum else ""
+                        }
+                        return@runCatching summary + lidar
                     } else {
                         val first = sessionsToExport[0]
                         if (format == MappingExportFormat.GPX) MappingExport.toGpx(first.name, sets[0]) else MappingExport.toCsv(sets[0])
@@ -217,6 +286,7 @@ fun MappingScreen(
             health = health, connected = connected, linkFailure = linkFailure, overflowed = overflowed,
             elapsedMs = elapsed, sessions = sessions,
             // Only finished recordings can be combined; the one still running is not offered.
+            references = references,
             selectedIds = selected.intersect(sessions.filter { it.id != currentSessionId }.map { it.id }.toSet())
         ),
         onBack = onBack,
@@ -230,6 +300,8 @@ fun MappingScreen(
         },
         onStop = { scope.launch { controller.stop() } },
         onOpenSettings = onOpenSettings,
+        onImportReference = { importer.launch(arrayOf("*/*")) },
+        onDeleteReference = { refToDelete = it },
         onToggleSelect = { id -> selected = if (id in selected) selected - id else selected + id },
         onClearSelection = { selected = emptySet() },
         onExportSelected = { format ->
@@ -256,6 +328,18 @@ fun MappingScreen(
         onDelete = { toDelete = it }
     )
 
+    refToDelete?.let { ref ->
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.mapping_ref_delete_title),
+            message = stringResource(R.string.mapping_ref_delete_message, ref.name, ref.pointCount),
+            onConfirm = {
+                refToDelete = null
+                scope.launch { references = withContext(Dispatchers.IO) { store.delete(ref.name); store.list() } }
+            },
+            onDismiss = { refToDelete = null }
+        )
+    }
+
     toDelete?.let { session ->
         ConfirmDeleteDialog(
             title = stringResource(R.string.mapping_delete_title),
@@ -280,7 +364,9 @@ fun MappingContent(
     onDelete: (MappingSessionData) -> Unit,
     onToggleSelect: (Long) -> Unit = {},
     onClearSelection: () -> Unit = {},
-    onExportSelected: (MappingExportFormat) -> Unit = {}
+    onExportSelected: (MappingExportFormat) -> Unit = {},
+    onImportReference: () -> Unit = {},
+    onDeleteReference: (ReferenceInfo) -> Unit = {}
 ) {
     val recording = ui.state is MappingState.Recording || ui.state is MappingState.Stopping
     val currentId = (ui.state as? MappingState.Recording)?.sessionId
@@ -343,6 +429,7 @@ fun MappingContent(
                     Spacer(Modifier.height(Spacing.md))
                 }
             }
+            ReferenceSection(ui.references, onImportReference, onDeleteReference)
             Spacer(Modifier.height(Spacing.xl))
         }
     }
@@ -612,6 +699,74 @@ private fun SessionRow(
 }
 
 @Composable
+private fun ReferenceSection(
+    references: List<ReferenceInfo>,
+    onImport: () -> Unit,
+    onDelete: (ReferenceInfo) -> Unit
+) {
+    Text(
+        stringResource(R.string.mapping_ref_title),
+        style = TrackProType.titleMedium,
+        color = TrackProTheme.colors.marking,
+        modifier = Modifier.padding(top = Spacing.xl, bottom = Spacing.sm)
+    )
+    Text(
+        stringResource(R.string.mapping_ref_hint),
+        style = TrackProType.label,
+        color = TrackProTheme.colors.markingDim
+    )
+    Spacer(Modifier.height(Spacing.sm))
+    if (references.isEmpty()) {
+        Text(
+            stringResource(R.string.mapping_ref_empty),
+            style = TrackProType.body,
+            color = TrackProTheme.colors.markingDim
+        )
+        Spacer(Modifier.height(Spacing.md))
+    }
+    references.forEach { ref ->
+        PaddockCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        ref.name,
+                        style = TrackProType.titleMedium,
+                        color = TrackProTheme.colors.marking,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        stringResource(
+                            R.string.mapping_ref_detail,
+                            ref.pointCount,
+                            String.format(Locale.US, "%.1f", ref.lengthM / 1000),
+                            String.format(Locale.US, "%.0f", ref.minElevationM),
+                            String.format(Locale.US, "%.0f", ref.maxElevationM)
+                        ),
+                        style = TrackProType.label,
+                        color = TrackProTheme.colors.markingDim
+                    )
+                }
+                DashAction(
+                    label = stringResource(R.string.common_delete),
+                    onClick = { onDelete(ref) },
+                    compact = true,
+                    accent = TrackProTheme.colors.danger,
+                    modifier = Modifier.width(112.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(Spacing.md))
+    }
+    DashAction(
+        label = stringResource(R.string.mapping_ref_import),
+        onClick = onImport,
+        compact = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
 private fun CombineBar(count: Int, onExport: (MappingExportFormat) -> Unit, onClear: () -> Unit) {
     PaddockCard {
         Text(
@@ -645,6 +800,12 @@ private fun CombineBar(count: Int, onExport: (MappingExportFormat) -> Unit, onCl
         )
     }
 }
+
+/** A file bigger than this is not a profile along a road; reading it whole would also strain the phone. */
+private const val MAX_REFERENCE_BYTES = 40_000_000L
+
+/** Lidar and receiver heights this far apart are two height datums, not a bias. */
+private const val LARGE_DATUM_OFFSET_M = 5.0
 
 private fun formatElapsed(ms: Long): String {
     val total = ms / 1000

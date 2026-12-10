@@ -1,7 +1,7 @@
 # Pályatérképező adatnaplózó (Assetto Corsa pályákhoz) – lehetőségek
 
 Ág: `feature/track-mapping-logger` (a `feature/ai-assists` csúcsáról indítva).
-Állapot: **B + D kiválasztva** (2026-12-10); a 7–9. fejezet a telefon adataiból készült mérés, baud-költségvetés és felépítés. Kész (1. fázis, app-oldal, `app/.../mapping/`): UBX-keretolvasó, NAV-PVT dekóder, `MappingFix`, minőségkapu, kiesés-számláló, GPX/CSV export, 20 egységteszt. 2. fázis kész: `BluetoothMappingClient` (nyers UBX a Bluetooth-on, `MODE:MAP`), `mapping_session` + `mapping_fix` Room-táblák (DB 12-es verzió, migráció, séma), `MappingRecorder`. 3. fázis kész: felvétel képernyő és a normál GPS-szolgáltató átadása. 4. fázis kész (a 11. fejezet): utófeldolgozás (D), `mapping/processing/`. Hátra van: firmware (`TrackPro_ESP`), valódi UBX-felvételen való hangolás és validálás, többmenetes (több session) kiválasztás a felületen.
+Állapot: **B + D kiválasztva** (2026-12-10); a 7–9. fejezet a telefon adataiból készült mérés, baud-költségvetés és felépítés. Kész (1. fázis, app-oldal, `app/.../mapping/`): UBX-keretolvasó, NAV-PVT dekóder, `MappingFix`, minőségkapu, kiesés-számláló, GPX/CSV export, 20 egységteszt. 2. fázis kész: `BluetoothMappingClient` (nyers UBX a Bluetooth-on, `MODE:MAP`), `mapping_session` + `mapping_fix` Room-táblák (DB 12-es verzió, migráció, séma), `MappingRecorder`. 3. fázis kész: felvétel képernyő és a normál GPS-szolgáltató átadása. 4. fázis kész (a 11. fejezet): utófeldolgozás (D), `mapping/processing/`. Kész a firmware (`TrackPro_ESP`, `feature/map-mode`), a több felvétel összevonása és a lidar import. Hátra van: a firmware padtesztje valódi eszközön, valódi UBX-felvételen való hangolás és validálás, pályaszélesség, barométer/IMU.
 
 ## 1. Mi a valódi probléma?
 
@@ -268,5 +268,23 @@ több menettel még nem validáltam;** a szintetikus számok a hibamodell helyes
   tényleges kiterjedése a középvonaltól; csak akkor szélesség, ha a pálya két szélét is végigvezetted.
 - **Alapértékek:** a kapu határértékei (3 m / 6 m / 3,0) és a hullámhosszak (20 / 30 / 400 m) kezdőértékek;
   az első valódi 25 Hz-es felvételből kell hangolni (`ProcessingConfig`).
-- **Felület:** egy session dolgozható fel egyszerre. A kódban több session is átadható (ez adja a legjobb
-  magasságot, mert a napi eltolások kiátlagolódnak), a kiválasztó felület még hiányzik.
+- **Több felvétel:** a felvételek sorában kijelölhetők, és egy térképpé vonhatók össze (ez adja a legjobb
+  magasságot, mert a napi eltolások kiátlagolódnak). Szintetikusan: két nap 3,3 és 3,9 m hibája együtt 0,8 m.
+
+### Lidar referencia importja
+
+A „Lidar referencia" szakaszban pontokat lehet betölteni az út mentén: **CSV, GPX vagy GeoJSON**,
+szélességgel, hosszúsággal és magassággal (méter, tengerszint felett). A formátumot a tartalom dönti el.
+
+- **CSV:** vessző, pontosvessző vagy tabulátor; fejléccel (`lat`/`lon`/`ele`, `latitude`/`longitude`/`elevation`,
+  `szelesseg`/`hosszusag`/`magassag`…) bármilyen oszlopsorrendben, fejléc nélkül szélesség, hosszúság, magasság
+  (vagy egyértelműen hosszúság, szélesség). Pontosvesszős fájlban tizedesvessző is jó, ahogy a magyar táblázatkezelők írják.
+- **GPX:** `trkpt`, `rtept`, `wpt` `<ele>` elemmel. **GeoJSON:** Point/LineString/MultiLineString/Feature(Collection),
+  a magasság a harmadik koordináta.
+- A magasság a pontok közti **szakasz mentén interpoláltan** adódik (10 %-os lejtőn a legközelebbi pont 1 m-t tévedne),
+  30 m-nél messzebb az úttól nincs érték, így egy út referenciája nem ad magasságot egy másik útnak.
+- A térkép-export az **legújabb, az utat lefedő** referenciát használja, és kiírja, mennyire tér el a magassága a
+  vevőétől. 5 m fölött figyelmeztet: az két magassági datum (ellipszoid és tengerszint) valószínű különbsége.
+- A referencia fájlként tárolódik az app mappájában (nincs adatbázis-változás), egy fájl egy referencia.
+- Nincs raszteres (GeoTIFF/ASC) DEM-import: az formátum- és vetületkezelést kíván (Magyarországon gyakran EOV).
+  Ha a lidar rasztert egy GIS-ben mintavételezed az útvonal mentén, az a fenti formátumok egyikében jó.
