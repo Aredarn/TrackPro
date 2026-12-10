@@ -1,0 +1,194 @@
+# Pályatérképező adatnaplózó (Assetto Corsa pályákhoz) – lehetőségek
+
+Ág: `feature/track-mapping-logger` (a `feature/ai-assists` csúcsáról indítva).
+Állapot: **B + D kiválasztva** (2026-12-10); a 7–9. fejezet a telefon adataiból készült mérés, baud-költségvetés és felépítés. Kész (1. fázis, app-oldal, `app/.../mapping/`): UBX-keretolvasó, NAV-PVT dekóder, `MappingFix`, minőségkapu, kiesés-számláló, GPX/CSV export, 20 egységteszt. Hátra van: Bluetooth bináris olvasó (`MODE:MAP`), `mapping_fix` Room-tábla + migráció, felvétel képernyő, firmware (`TrackPro_ESP`), utófeldolgozás (D).
+
+## 1. Mi a valódi probléma?
+
+A térképedben a **magasság** és a **ívek** hibásak, még lidar-adattal is. Ezt a naplózó csak akkor
+javítja, ha a gyenge pontot találja el, ezért érdemes tisztázni, mit tud és mit nem tud az M10Q:
+
+| Állítás | Valóság |
+|---|---|
+| „A 25 Hz pontosabb lesz" | **Nem.** A frekvencia a mintasűrűséget növeli (100 km/h-nál 25 Hz ≈ 1,1 m/minta), a pozíció hibáját nem. |
+| „Az M10Q centiméteres" | **Nem.** Egysávos (csak L1), kb. 1,5 m CEP vízszintesen. A függőleges hiba ennél jellemzően rosszabb (adatlapon ellenőrizendő). |
+| „Sok kör átlagolása segít" | **Részben.** A zaj átlagolódik (≈ 1/√N), de a multipath és a légköri eltolás egy menet alatt korrelált, nem átlagolódik. Más napszakon / más műhold-állásnál kell menni. |
+| „Az ívek a pozíciókból számolhatók" | **Rosszul.** A görbület a pozíció második deriváltja, ami felerősíti a zajt. Jobb: Doppler-sebesség (`velN/velE`, `headMot`) és giroszkóp a görbülethez. |
+
+Következmény: a nyers 25 Hz-es M10Q logból **önmagában nem lesz AC-minőségű magassági profil**.
+Három dolog számít: (1) milyen adatot mentünk (pontossági mezők, Doppler-sebesség), (2) milyen
+szenzorral egészítjük ki (barométer, IMU), (3) hogyan dolgozzuk fel (többkörös átlag, jó simítás).
+
+Hardver-megjegyzés: az „M10Q" kétféle lehet (SAM-M10Q beépített chip-antennával, MIA-M10Q kicsi
+modul). **Autóban a külső, tetőre tett aktív antenna sokat számít**, többet, mint a frekvencia.
+A 25 Hz a gyártói közleményben szerepel, de a SAM-M10Q adatlapja egy konstellációval 18 Hz-et ad:
+a konkrét panelnél és firmware-nél ellenőrizni kell.
+
+## 2. Ami a TrackPro-ban már megvan
+
+- `GpsManager` + `LineStreamGpsProvider`: ESP32 + GPS Wi-Fi TCP-n vagy Bluetooth Classic-on,
+  soronként JSON (`latitude, longitude, altitude, speed, satellites, valid, timestamp`), `RATE:<hz>` parancs.
+- `GpsClock`: a modul saját fix-idejét használja időbélyegnek (jó, 25 Hz-hez is kell).
+- `RecordingService`: a képernyő kikapcsolása mellett is él a felvétel.
+- Pályaépítő: `RoadRouter` (útra illesztés), `TrackCoordinatesData` (altitude opcionális).
+
+Ami **hiányzik** a térképezéshez:
+
+- Nincs irány (heading), pontossági mező (`hAcc/vAcc`), DOP, fix-típus; a `fixQuality` oszlop valójában a műholdszám.
+- `PostProcessing`: 15 mintás mozgóátlag lat/lon/alt-on. 25 Hz-nél ez 0,6 s, 150 km/h-nál ~25 m, és **befelé vágja az íveket**: térképezéshez ezt nem szabad használni.
+- Nincs export (GPX/CSV/GeoJSON), nincs többkörös összevetés, nincs szélesség, nincs bankolás.
+- Az ESP32 firmware külön repóban van (`Aredarn/TrackPro_ESP`), itt nincs kicsekkolva: a firmware-t érintő opciókhoz az is kell.
+
+## 3. Lehetőségek
+
+### A) „Csak az app": mapping mód a mostani ESP32 + M10Q láncon
+Új munkamenet-típus, ami 25 Hz-en, **simítás nélkül** menti a fixeket, GPX/CSV exporttal.
+
+- Előny: gyors, firmware nélkül megy, kockázata kicsi.
+- Hátrány: marad az NMEA-ból jövő adat (nincs `hAcc/vAcc`, nincs Doppler, nincs irány); a magasság továbbra is gyenge.
+- Munka: kicsi (1–2 nap).
+
+### B) Gazdag UBX-napló (ESP32 firmware + app)
+Az ESP32 UBX-ben konfigurálja az M10Q-t (`CFG-VALSET`: 40 ms, csak `NAV-PVT`), és továbbít:
+`lat, lon, hMSL, hAcc, vAcc, velN/E/D, gSpeed, headMot, headAcc, fixType, numSV, pDOP, iTOW`.
+Az ESP32 SD-kártyára is naplózza a nyers UBX-et (ha a Bluetooth megszakad, nem vész el semmi).
+
+- Előny: a feldolgozó **tudja, melyik mintának hihet** (hibabecslés alapján súlyoz), és a Doppler-sebességből simább ív számolható. A JSON-parser már `ignoreUnknownKeys` + alapértékes, tehát a régi firmware-rel is kompatibilis marad.
+- Hátrány: firmware-munka a másik repóban; Room-séma bővítés (új nullable oszlopok vagy külön `mapping_fix` tábla + migráció + androidTest).
+- Munka: közepes (3–5 nap).
+
+### C) Szenzor-kiegészítők: barométer + IMU (olcsó, kb. 15–30 €)
+Pl. BMP390/DPS310 (relatív magasság ~0,1 m nagyságrend) + 6/9 tengelyes IMU (pl. ICM-42688 / BNO085), I2C-n az ESP32-re.
+
+- Barométer: nagyfrekvenciás relatív magasság, a GNSS csak a lassú sodródást korrigálja. Ez közvetlenül a **magassági hibádat** célozza.
+- IMU: dőlésszög (lejtés), **oldaldőlés (bankolás/camber)**, forgási sebesség (ívek görbülete). Az AC-ben a bankolás számít.
+- Hátrány: be kell kalibrálni a beszerelési szöget; a gyorsulásból számolt dőlést a GNSS-sebesség deriváltjával kell tisztítani; a barométert védeni kell a ventilátor/ablak huzatától és a hőmérséklettől.
+- Munka: közepes–nagy, a B-re épül.
+
+### D) Utófeldolgozó csővezeték (a legnagyobb hatás hardvertől függetlenül)
+- Körök igazítása távolság szerint, robusztus átlag (medián/súlyozott), outlier-szűrés `hAcc/vAcc` alapján.
+- Középvonal-illesztés görbületkorlátos simítással (nem mozgóátlag), Doppler-sebesség és (ha van) giroszkóp bevonásával.
+- Magasság: a lidar/DEM lassú, nagy léptékű alapnak, a napló és a barométer a finom részletnek (vagy fordítva: a hibás szakaszoknál a napló felülírja). Ezt kimérjük, nem találgatjuk.
+- **Szélesség**: külön kör a pálya bal, majd jobb szélén → szélesség-profil.
+- Export: GPX / CSV / GeoJSON (Blenderbe, majd FBX → KN5), plusz hibabecslés-riport („itt gyenge az adat, menj még egy kört").
+- Munka: nagy, de ez adja a legjobb eredményt; az A/B-vel párhuzamosan építhető.
+
+### E) RTK-frissítés (ha A–D nem elég)
+Kétsávos RTK-vevő (pl. ZED-F9P vagy hasonló) + NTRIP-korrekció (szolgáltató vagy saját bázis).
+
+- Előny: cm-es nagyságrend vízszintesen és függőlegesen, ez az egyetlen „igazi" megoldás a magasságra.
+- Hátrány: ~100–250 € a vevő + antenna, korrekciós szolgáltatás kell, a frissítési ráta jellemzően alacsonyabb (kb. 10–20 Hz, ellenőrizendő).
+- Teendő most: a naplóformátumot **vevő-függetlenre** tervezzük, így E később csak vevőcsere.
+
+## 4. Összehasonlítás
+
+| | Magasság javul | Ívek javulnak | Firmware kell | Költség | Munka |
+|---|---|---|---|---|---|
+| A) App-only mapping mód | alig | alig | nem | 0 | kicsi |
+| B) UBX gazdag napló | kicsit | jelentősen | igen | 0 | közepes |
+| C) Baro + IMU | **jelentősen** | jelentősen | igen | ~15–30 € | közepes–nagy |
+| D) Utófeldolgozás | jelentősen | **jelentősen** | nem | 0 | nagy |
+| E) RTK | **nagyon** | **nagyon** | igen | ~100–250 € | közepes |
+
+## 5. Javaslat
+
+**B + D most, C opcionális hardver-kiegészítőként, E később, ha kell.** Az A-t külön nem
+érdemes kiadni: B-nek része. Sorrend:
+
+1. Naplóformátum + export (vevő-független), mapping munkamenet-típus.
+2. UBX-NAV-PVT a firmware-ben, `hAcc/vAcc/velN/E/D/headMot` az appban.
+3. Többkörös feldolgozás + hibariport + GPX/CSV/GeoJSON.
+4. Barométer/IMU a kész protokollra.
+
+## 6. Hatás a repo szabályaira
+
+- **Web ikertestvér (`PARITY.md`):** a Bluetooth/ESP32 oldal eleve Android-specifikus, a mapping mód ezért valószínűleg „On purpose" sor lesz (Web Serial később). A táblázatot ugyanabban a commitban kell frissíteni, mint a funkciót.
+- **Közös fixture:** ha a görbület/magasság számítás közös logika lesz, kell neki eset a `shared/fixtures/`-ban és a `SharedFixturesTest`-ben.
+- **Szövegek:** minden új felirat `values/strings.xml` és `values-hu/strings.xml`.
+- **Meglévő adatok:** a mapping fixek külön táblában legyenek, hogy a drag/time-attack sessionöket és a TrackBoard szinkront ne érintsük.
+
+---
+
+# Döntés: B + D. Mérések a telefon adatbázisából (2026-12-10)
+
+A telefon `esp_database` fájlját csak olvasásra másoltam le. 22 session van: 13 drag (`raw_gps_data`,
+3698 sor), 7 körös/sprint session (`lap_info_data`, 25 426 sor), forrás: Wi-Fi, Bluetooth, telefon-GPS.
+
+## 7. Amit az adatok mutatnak
+
+| # | Lelet | Bizonyíték | Mit jelent a térképezésnek |
+|---|---|---|---|
+| 1 | **A 25 Hz már most is veszít mintát.** | A 2026.12.02-i Devi Ring (s59, Bluetooth): 7003 fix, 93,5 % pontosan 40 ms, 5,1 % 80 ms (kimaradt fix), 23 darab 320–960 ms-os rés. Effektív ráta 23,0 Hz. | A naplót nem szabad az élő kapcsolatra bízni: az ESP32-nek SD-re is kell írnia, a rekordban pedig `iTOW` kell, hogy a kiesés pontosan kimutatható legyen. |
+| 2 | **A 10 Hz-es kapcsolat is ingadozik.** | 2026.10.28 (s51–53, Lexus): az intervallumok ~10 %-a 200 ms. Ugyanaznap a 20:47-es Audi-futamok (s47–50) hibátlanok: 100 ms mind. | Kapcsolatfüggő, nem a vevő hibája. Ugyanaz a mérési elv kell: kimaradás-számláló. |
+| 3 | **A magasság session-ről session-re mást mond.** | Devi Ring ugyanazon szakaszán a telefon-GPS ~250 m-ről ~222 m-re megy, az ESP32 25 Hz-es session ~215 m-ről ~185–200 m-re, helyenként 40 m-es kiugrásokkal (s59, t=180 s: 154 m, a szomszédos mintákban ~190 m). A drag-pályán 3–4 m-es különbség van futamok között (pl. s47: 222,0–222,8 m, s49: 223,6–225,0 m). | Pontosan az a hiba, amit leírtál. Egy menet alatt a magasság sodródik, és ez **nem átlagolódik ki egy körön belül**. Kell: `vAcc`, barométer, több menet külön napon. |
+| 4 | **Telefon és ESP32 magassága ~40 m-rel eltér.** | A két forrás átlagos különbsége a Devi Ringen kb. 44 m (szórás ±15 m). Ez egyezik a magyarországi geoid-hullámossággal (~40 m): a telefon valószínűleg ellipszoid-, az ESP32/NMEA tengerszint feletti magasságot ad. (Feltevés, nem bizonyított.) | A mapping rekordnak **mindkettőt** tárolnia kell (`height` és `hMSL`, a NAV-PVT-ben megvan), és a forrást jelölni kell. Különben a lidar/DEM-mel összevetés elcsúszik. |
+| 5 | **A vízszintes zaj sessionönként nagyon eltér, de az app nem tudja.** | Egyenes drag-szakaszon az egyeneshez mért eltérés szórása: s47/48/50/52: 0,10–0,21 m; s53: 0,51 m; s51: **1,28 m** (max 5,7 m, 12 műhold!); s55: **4,10 m** (max 10,3 m, 4–9 műhold). Mind `valid=true`. | A relatív alakzat jó napon nagyon szép (10–20 cm), rossz napon használhatatlan. Minőségkapu kell (`hAcc`, `pDOP`, `fixType`, `numSV`), a rossz futamot a feldolgozó eldobja. |
+| 6 | **A műholdszám nem informatív.** | Az s35–s53 futamokban végig pontosan 12 (valószínűleg levágott érték), az s51-ben is 12 volt, mégis 1,3 m-es zaj. | `numSV` helyett `hAcc/vAcc/pDOP` alapján szűrjünk. |
+| 7 | **Az első mintát a pálya-session hamisan tárolja.** | s46 és s59 első `lap_info_data` sora 105 m ill. **1124 m**-re van a másodiktól, és 54 s ill. 85 s-mal korábbi időbélyegű. A hossz/távolság és a görbület-számítás ezt egy hatalmas ugrásnak látná. | Valószínűleg a start-kapu élesítésekor eltárolt minta. Külön kivizsgálandó (nem mapping-specifikus). A mapping mód ne vegye át; a feldolgozó dobja el az 1 s-nál régebbi ugrást. |
+| 8 | **A régebbi (szeptemberi, Wi-Fi) drag-adat összefolyt.** | s27/s28/s35: az időközök 3–11 ms-tól 1 s-ig, a pozícióból számolt sebesség nem egyezik a jelentettel. | Már megoldott (`GpsClock`, az s47-től minden időköz pontosan 100 ms). Csak a régi adatot kell kizárni a kalibrációból. |
+| 9 | **Megszakadt felvételek.** | s14/s16 (Kakucs ring): 3933 ill. 10 651 pont, **időbélyeg nélkül**, "IN PROGRESS". | A sima `fix/interrupted-sessions` ág ezt kezeli. Időbélyeg nélkül mapping-célra nem használható. |
+| 10 | **Telefon-GPS: 1 Hz.** | s43/44/54: 1 s-os időköz, 8–16 s-os rések. | Térképezésre nem alkalmas; a mapping mód csak ESP32-vel indulhat. |
+
+„Az úton van-e" ellenőrzés: a mentett pálya (OSM-útra illesztett) és a vezetett nyom távolsága a
+25 Hz-es Devi Ring menetnél (s59) medián 3,7 m, 95. percentilis 13,5 m, 12 % esik 10 m fölé; ebbe
+belefér a sávon belüli ofszet és a GNSS-hiba, tehát tartós „nincs az úton" hibát nem látok (az 1124 m-es
+maximum a 7. pont hamis első mintája). Az 1 Hz-es telefon-menetnél (s54) medián 3,1 m. Az s43 és s14/s16
+nyoma jórészt távol van a mentett pályától (s43 medián 1,85 km); valószínűleg a felvétel a pályáig
+tartó utat is tartalmazza, ezt nem ellenőriztem.
+A mentett pálya viszont **magasság nélküli**: a Devi Ring mind a 143 pontjának `altitude` mezője üres.
+
+## 8. Baud-költségvetés
+
+Feltevés: a 112 500 valószínűleg a szabványos **115 200 baud** (8N1 = 10 bit/bájt). Ha tényleg a
+112 500-at használod, az 2 %-kal kevesebb; az arányok lényegében ugyanazok.
+
+- 115 200 baud ≈ **11 520 B/s**; 112 500 baud ≈ 11 250 B/s.
+- Ha ez a **GPS-modul → ESP32** UART: az M10 gyári soros sebessége 38 400 baud (ellenőrizendő), ezt a
+  `CFG-UART1-BAUDRATE`-tel kell felemelni, mielőtt a rátát emeled.
+- Ha ez az **ESP32 → USB/Web Serial** link is: ugyanez a költségvetés érvényes. A telefon felé a
+  Bluetooth SPP sokkal gyorsabb, ott a baud nem korlát.
+
+| Mi megy át | Bájt / epoch | 10 Hz | 25 Hz | 115 200-ból (25 Hz) |
+|---|---|---|---|---|
+| NMEA GGA + RMC (ma) | ~150 | 1,5 kB/s | 3,8 kB/s | 33 % |
+| NMEA GGA + RMC + GSA | ~210 | 2,1 kB/s | 5,3 kB/s | 46 % |
+| NMEA gyári csomag (GGA, GLL, GSA, GSV, RMC, VTG) | ~800 és több | 8 kB/s | 20 kB/s | **174 %, nem fér át** |
+| **UBX NAV-PVT** (92 B payload + 8 B keret) | **100** | 1,0 kB/s | **2,5 kB/s** | **22 %** |
+| NAV-PVT 25 Hz + NAV-SAT 1 Hz (~30 műhold, ~370 B) | | | 2,9 kB/s | 25 % |
+| A mostani JSON-sor (kb. 130 B, becsült) 25 Hz-en | 130 | 1,3 kB/s | 3,3 kB/s | 28 % |
+| Bővített JSON (14 mező, kb. 330 B) 25 Hz-en | 330 | 3,3 kB/s | 8,3 kB/s | **72 %, Web Serialon kényes** |
+
+A méretek becslések az üzenetformátumokból, nem mérések: a firmware itt nincs meg, így azt nem
+tudom, mely NMEA-mondatok vannak most bekapcsolva.
+
+**Mi jön át 25 Hz-en egy NAV-PVT epochban (100 B):**
+`iTOW` (idő, ms), UTC év/hó/nap/ó/p/mp, `fixType`, `flags` (carrSoln, gnssFixOK), `numSV`,
+`lon/lat` (1e-7°), `height` (ellipszoid, mm), **`hMSL`** (tengerszint, mm), **`hAcc`**, **`vAcc`**
+(mm), **`velN/velE/velD`** (mm/s), `gSpeed`, **`headMot`** (irány), **`sAcc`**, **`headAcc`**,
+**`pDOP`**. Vagyis minden, ami a minőségkapuhoz és a Doppler-alapú ívszámításhoz kell, 22 %-ot
+foglal a 115 200-ból.
+
+**Mi nem fér át 25 Hz-en, és nem is kell:** a GSV (műhold-lista) NMEA-ban, a teljes NMEA-csomag, a
+nyers műholdmérések. A műhold-állapot 1 Hz-en (NAV-SAT) bőven elég a feldolgozáshoz.
+
+## 9. Javasolt felépítés (B + D)
+
+**Adatút:** M10Q → (UART 115 200, csak `UBX-NAV-PVT` 25 Hz + `NAV-SAT` 1 Hz) → ESP32 →
+1. **SD-kártyára a nyers UBX** (igazság-forrás, nem veszik el kiesésnél),
+2. **Bluetooth/Wi-Fi a telefonra** (élő nézet, kiesés-számláló az `iTOW`-ból).
+
+**A telefonon új, külön „mapping" munkamenet**, saját tábla (`mapping_fix`: `iTOW`, lat, lon,
+`height`, `hMSL`, `hAcc`, `vAcc`, `velN/E/D`, `headMot`, `pDOP`, `fixType`, `numSV`, forrás), a
+drag/time-attack adatok és a TrackBoard szinkron érintetlen marad.
+
+**Feldolgozás (D):** minőségkapu, körök igazítása, görbületkorlátos simítás, Doppler-sebesség
+integrálás, többmenetes átlag, magasság-összevetés a lidarral, GPX/CSV/GeoJSON export.
+
+**Eldöntendő (a firmware miatt):**
+- **B1** – az ESP32 értelmezi az UBX-et és bővített JSON-t küld. Egyszerű az app oldalán, de a
+  JSON-sor 330 B, ami Web Serialon 72 %.
+- **B2** – az ESP32 **átengedi a nyers UBX-et** (és SD-re is írja), a telefon értelmezi. Kisebb a
+  firmware-munka és a hibalehetőség, a keret ellenőrző-összeges, teszt-fixture-rel (valódi M10Q
+  felvétellel) az appban tesztelhető. Új bináris olvasó kell az `LineStreamGpsProvider` mellé.
+
+Javaslat: **B2**, új `MODE:MAP` paranccsal, a régi JSON-vonal érintetlenül marad a drag/körhöz.
