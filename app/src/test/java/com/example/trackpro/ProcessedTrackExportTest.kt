@@ -1,7 +1,9 @@
 package com.example.trackpro
 
 import com.example.trackpro.mapping.MappingFix
+import com.example.trackpro.mapping.processing.ProcessedTrack
 import com.example.trackpro.mapping.processing.ProcessedTrackExport
+import com.example.trackpro.mapping.processing.TrackStation
 import com.example.trackpro.mapping.processing.ProcessingConfig
 import com.example.trackpro.mapping.processing.TrackProcessor
 import com.example.trackpro.mapping.processing.looksLikeLoop
@@ -22,6 +24,7 @@ import org.junit.Test
 import java.util.Locale
 import java.util.Random
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 class ProcessedTrackExportTest {
@@ -137,5 +140,90 @@ class ProcessedTrackExportTest {
         assertFalse(looksLikeLoop(lap.take(60)))
         val closed = TrackProcessor.process(listOf(lap + lap), ProcessingConfig(closed = looksLikeLoop(lap)))!!
         assertTrue(closed.closed)
+    }
+
+    // ── Local metres and the two edges ────────────────────────────────────────────────────
+
+    private val metresPerDegree = 6_371_000.0 * PI / 180.0
+
+    /** A straight line of stations 1 m apart in the direction (dx, dy), widths known only from 10 to 40 m. */
+    private fun line(dx: Double, dy: Double, left: Double = 4.0, right: Double = 5.0): ProcessedTrack {
+        val lat0 = 47.0; val lon0 = 17.5
+        val stations = (0..60).map { i ->
+            val known = i in 10..40
+            TrackStation(
+                sM = i.toDouble(), latitude = lat0 + dy * i / metresPerDegree,
+                longitude = lon0 + dx * i / (metresPerDegree * cos(Math.toRadians(lat0))),
+                x = dx * i + 1000.0, y = dy * i - 500.0, elevationM = 200.0, headingDeg = 0.0, curvaturePerM = 0.0,
+                passes = 3, lateralSpreadM = 0.2, elevationSpreadM = 0.2, leftExtentM = 1.0, rightExtentM = -1.0,
+                leftWidthM = if (known) left else Double.NaN, rightWidthM = if (known) right else Double.NaN
+            )
+        }
+        return ProcessedTrack(stations, 3, false, emptyList(), null, 1.0, 2, 2)
+    }
+
+    private fun row(csv: String, index: Int): Map<String, String> {
+        val lines = csv.trim().lines()
+        return lines[0].split(',').zip(lines[index + 1].split(',', limit = lines[0].count { it == ',' } + 1)).toMap()
+    }
+
+    @Test
+    fun `local metres start at the first station and the edges lie to either side of it`() {
+        // Heading north: the left of the direction of travel is west.
+        val csv = ProcessedTrackExport.toCsv(line(0.0, 1.0))
+        val r = row(csv, 20)
+        assertEquals(0.0, r.getValue("x_m").toDouble(), 1e-6)
+        assertEquals(20.0, r.getValue("y_m").toDouble(), 1e-6)
+        assertEquals(-4.0, r.getValue("left_edge_x_m").toDouble(), 1e-6)
+        assertEquals(20.0, r.getValue("left_edge_y_m").toDouble(), 1e-6)
+        assertEquals(5.0, r.getValue("right_edge_x_m").toDouble(), 1e-6)
+        assertEquals(0.0, row(csv, 0).getValue("x_m").toDouble(), 1e-6)
+    }
+
+    @Test
+    fun `heading east, the left edge is to the north`() {
+        val r = row(ProcessedTrackExport.toCsv(line(1.0, 0.0)), 20)
+        assertEquals(20.0, r.getValue("x_m").toDouble(), 1e-6)
+        assertEquals(4.0, r.getValue("left_edge_y_m").toDouble(), 1e-6)
+        assertEquals(-5.0, r.getValue("right_edge_y_m").toDouble(), 1e-6)
+    }
+
+    @Test
+    fun `edges are empty where no edge pass was driven`() {
+        val csv = ProcessedTrackExport.toCsv(line(0.0, 1.0))
+        assertEquals("", row(csv, 5).getValue("left_edge_x_m"))
+        assertEquals("", row(csv, 50).getValue("right_edge_y_m"))
+        assertEquals("", row(csv, 5).getValue("left_width_m"))
+        // The centre columns are still there.
+        assertEquals(5.0, row(csv, 5).getValue("y_m").toDouble(), 1e-6)
+    }
+
+    @Test
+    fun `GeoJSON carries each edge as its own line, only over the stretch that was driven`() {
+        val root = Json.parseToJsonElement(ProcessedTrackExport.toGeoJson("t", line(0.0, 1.0))).jsonObject
+        val features = root["features"]!!.jsonArray.map { it.jsonObject }
+        val centre = features.first { it["properties"]!!.jsonObject["kind"]!!.jsonPrimitive.content == "centerline" }
+        assertEquals(47.0, centre["properties"]!!.jsonObject["origin_lat"]!!.jsonPrimitive.double, 1e-6)
+
+        val left = features.single { it["properties"]!!.jsonObject["kind"]!!.jsonPrimitive.content == "left_edge" }
+        val right = features.single { it["properties"]!!.jsonObject["kind"]!!.jsonPrimitive.content == "right_edge" }
+        assertEquals(10.0, left["properties"]!!.jsonObject["from_m"]!!.jsonPrimitive.double, 1e-6)
+        assertEquals(40.0, left["properties"]!!.jsonObject["to_m"]!!.jsonPrimitive.double, 1e-6)
+        val leftCoords = left["geometry"]!!.jsonObject["coordinates"]!!.jsonArray
+        assertEquals(31, leftCoords.size)
+
+        // 4 m west and 5 m east of the line, in degrees of longitude.
+        val perMetre = 1.0 / (metresPerDegree * cos(Math.toRadians(47.0)))
+        assertEquals(17.5 - 4.0 * perMetre, leftCoords[0].jsonArray[0].jsonPrimitive.double, 1e-8)
+        assertEquals(17.5 + 5.0 * perMetre, right["geometry"]!!.jsonObject["coordinates"]!!.jsonArray[0].jsonArray[0].jsonPrimitive.double, 1e-8)
+    }
+
+    @Test
+    fun `a track with no widths exports no edge features and no edge cells`() {
+        val bare = line(0.0, 1.0).let { t -> t.copy(stations = t.stations.map { it.copy(leftWidthM = Double.NaN, rightWidthM = Double.NaN) }) }
+        val json = ProcessedTrackExport.toGeoJson("t", bare)
+        assertFalse(json.contains("left_edge"))
+        assertFalse(json.contains("right_edge"))
+        assertTrue(ProcessedTrackExport.toCsv(bare).lines().drop(1).filter { it.isNotBlank() }.all { it.split(',').takeLast(4).all { c -> c.isEmpty() } })
     }
 }

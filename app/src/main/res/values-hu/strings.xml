@@ -867,6 +867,8 @@
     <string name="mapping_role_hint">Közép: a pálya közepén vezess, ebből lesz a vonal. Szél: a külső kerekekkel a szélvonalon vezess, felvételenként egy oldalt, ebből lesz a pályaszélesség. Egy felvétel szerepét a feliratára koppintva változtathatod.</string>
     <string name="mapping_map_width">Szélesség %1$d bal és %2$d jobb szélső menetből.</string>
     <string name="mapping_map_width_one_side">Csak az egyik szélt vezetted: a teljes szélességhez vezesd a másikat is.</string>
+    <string name="mapping_car_width">Autó szélessége a pályaszélességhez</string>
+    <string name="mapping_car_width_value">%1$s m</string>
     <string name="mapping_exported">Mentve.</string>
     <string name="mapping_export_failed">Nem sikerült menteni a fájlt.</string>
     <string name="mapping_delete_title">Törlöd ezt a felvételt?</string>

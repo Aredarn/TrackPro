@@ -112,7 +112,9 @@ data class MappingUiState(
     /** Imported lidar references, newest first. */
     val references: List<ReferenceInfo> = emptyList(),
     /** What the next recording is for. */
-    val role: PassRole = PassRole.CENTER
+    val role: PassRole = PassRole.CENTER,
+    /** Used to turn the path an edge pass drove into the edge line itself. */
+    val carWidthM: Double = 1.8
 )
 
 /**
@@ -214,6 +216,8 @@ fun MappingScreen(
     var pending by remember { mutableStateOf<List<MappingSessionData>>(emptyList()) }
     var selected by remember { mutableStateOf(setOf<Long>()) }
     var role by remember { mutableStateOf(PassRole.CENTER) }
+    val mappingPrefs = remember { context.getSharedPreferences("mapping_prefs", android.content.Context.MODE_PRIVATE) }
+    var carWidth by remember { mutableStateOf(mappingPrefs.getFloat("car_width_m", 1.8f).toDouble()) }
     val combinedName = stringResource(R.string.mapping_combined_name, selected.size)
     val saved = stringResource(R.string.mapping_exported)
     val failed = stringResource(R.string.mapping_export_failed)
@@ -247,7 +251,7 @@ fun MappingScreen(
                         val reference = start?.let { store.bestFor(it.latitude, it.longitude) }
                         val roles = sessionsToExport.map { runCatching { PassRole.valueOf(it.role) }.getOrDefault(PassRole.CENTER) }
                         val track = TrackProcessor.process(
-                            sets, ProcessingConfig(closed = loops * 2 > sets.size, reference = reference?.second), roles
+                            sets, ProcessingConfig(closed = loops * 2 > sets.size, reference = reference?.second, vehicleWidthM = carWidth), roles
                         ) ?: return@runCatching mapEmpty
                         val name = if (sessionsToExport.size == 1) sessionsToExport[0].name else combinedName
                         val text = if (format == MappingExportFormat.MAP_CSV) ProcessedTrackExport.toCsv(track)
@@ -304,6 +308,7 @@ fun MappingScreen(
             // Only finished recordings can be combined; the one still running is not offered.
             references = references,
             role = role,
+            carWidthM = carWidth,
             selectedIds = selected.intersect(sessions.filter { it.id != currentSessionId }.map { it.id }.toSet())
         ),
         onBack = onBack,
@@ -318,6 +323,12 @@ fun MappingScreen(
         onStop = { scope.launch { controller.stop() } },
         onOpenSettings = onOpenSettings,
         onRoleChange = { role = it },
+        onCarWidthChange = { width ->
+            // 0.1 m steps, within what a road car is.
+            val clean = (Math.round(width.coerceIn(1.0, 3.0) * 10) / 10.0)
+            carWidth = clean
+            mappingPrefs.edit().putFloat("car_width_m", clean.toFloat()).apply()
+        },
         onCycleRole = { session ->
             val next = PassRole.entries[(PassRole.entries.indexOf(runCatching { PassRole.valueOf(session.role) }.getOrDefault(PassRole.CENTER)) + 1) % PassRole.entries.size]
             scope.launch(Dispatchers.IO) { app.database.mappingDao().updateRole(session.id, next.name) }
@@ -390,7 +401,8 @@ fun MappingContent(
     onImportReference: () -> Unit = {},
     onDeleteReference: (ReferenceInfo) -> Unit = {},
     onRoleChange: (PassRole) -> Unit = {},
-    onCycleRole: (MappingSessionData) -> Unit = {}
+    onCycleRole: (MappingSessionData) -> Unit = {},
+    onCarWidthChange: (Double) -> Unit = {}
 ) {
     val recording = ui.state is MappingState.Recording || ui.state is MappingState.Stopping
     val currentId = (ui.state as? MappingState.Recording)?.sessionId
@@ -412,7 +424,7 @@ fun MappingContent(
                 .padding(horizontal = Spacing.gutter)
         ) {
             Spacer(Modifier.height(Spacing.md))
-            if (recording) RecordingPanel(ui, onStop) else IdlePanel(ui, onStart, onOpenSettings, onRoleChange)
+            if (recording) RecordingPanel(ui, onStop) else IdlePanel(ui, onStart, onOpenSettings, onRoleChange, onCarWidthChange)
 
             Text(
                 stringResource(R.string.mapping_recordings),
@@ -461,7 +473,13 @@ fun MappingContent(
 }
 
 @Composable
-private fun IdlePanel(ui: MappingUiState, onStart: () -> Unit, onOpenSettings: () -> Unit, onRoleChange: (PassRole) -> Unit) {
+private fun IdlePanel(
+    ui: MappingUiState,
+    onStart: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onRoleChange: (PassRole) -> Unit,
+    onCarWidthChange: (Double) -> Unit
+) {
     PaddockCard {
         Text(
             stringResource(R.string.mapping_intro),
@@ -505,6 +523,26 @@ private fun IdlePanel(ui: MappingUiState, onStart: () -> Unit, onOpenSettings: (
     }
     Spacer(Modifier.height(Spacing.xs))
     Text(stringResource(R.string.mapping_role_hint), style = TrackProType.label, color = TrackProTheme.colors.markingDim)
+
+    // The car's width turns the path the antenna drove at an edge into the edge line (half a car width out).
+    Spacer(Modifier.height(Spacing.md))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.mapping_car_width),
+            style = TrackProType.body,
+            color = TrackProTheme.colors.markingDim,
+            modifier = Modifier.weight(1f)
+        )
+        DashAction(label = "\u2212", onClick = { onCarWidthChange(ui.carWidthM - 0.1) }, compact = true, modifier = Modifier.width(64.dp))
+        Text(
+            stringResource(R.string.mapping_car_width_value, String.format(Locale.US, "%.1f", ui.carWidthM)),
+            style = TrackProType.titleMedium,
+            color = TrackProTheme.colors.marking,
+            modifier = Modifier.width(72.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        DashAction(label = "+", onClick = { onCarWidthChange(ui.carWidthM + 0.1) }, compact = true, modifier = Modifier.width(64.dp))
+    }
 
     ui.startError?.let { error ->
         Spacer(Modifier.height(Spacing.md))

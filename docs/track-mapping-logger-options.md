@@ -310,3 +310,16 @@ adatbázis 13-as verzió, a régi felvételek Közép).
 - **Pontosság (szintetikus, 3+3 szélső menet, 8 m-ről 11 m-re táguló út):** bal 0,65 m, jobb 0,75 m, együtt 0,61 m
   RMS hiba; a kiszélesedést 3,9 m-nek méri a valódi 3,0 helyett. A hibát a menetenkénti vevőeltolás adja, ezért
   több szélső menet (és később RTK) jobb. Rossz oldalra megjelölt menet nem ad hamis szélességet, hanem üres értéket.
+
+### Assetto Corsa felé: helyi méteres koordináták és a két szél vonala
+
+A Blender és az AC-pályaépítő eszközök sík, méteres jelenetet várnak, nem szélességi/hosszúsági fokot. A térkép-export ezért
+tartalmaz:
+
+- **CSV:** `x_m`, `y_m` (méter kelet/észak az első állomástól), valamint `left_edge_x_m`, `left_edge_y_m`, `right_edge_x_m`,
+  `right_edge_y_m` ugyanabban a keretben, üresen ott, ahol nem volt szélső menet. A bal/jobb a haladási irány szerint
+  értendő; a bal oldali él és a jobb oldali él távolsága pontosan `left_width_m + right_width_m` (teszt védi).
+- **GeoJSON:** a `centerline` mellett `left_edge` és `right_edge` LineString-ek (szakaszonként, ahol szélső menet volt), és
+  a középvonal tulajdonságai között `origin_lat`/`origin_lon`, az első állomás helye.
+- **Autó szélessége:** a felvétel-indító panelen állítható (alapérték 1,8 m, 0,1 m-es lépés), és megmarad. A szélső menet
+  útvonala fél autószélességgel van a szélvonalon belül, ezért a szélesség ezt hozzáadja.

@@ -867,6 +867,8 @@
     <string name="mapping_role_hint">Centre: drive the middle of the track for the line. Edge: drive with the outer wheels on the edge line, one side per recording, for the track width. Tap the role of a recording to change it.</string>
     <string name="mapping_map_width">Width from %1$d left and %2$d right edge passes.</string>
     <string name="mapping_map_width_one_side">Only one edge was driven: drive the other edge too for the full width.</string>
+    <string name="mapping_car_width">Car width, for the track width</string>
+    <string name="mapping_car_width_value">%1$s m</string>
     <string name="mapping_exported">Saved.</string>
     <string name="mapping_export_failed">Could not save the file.</string>
     <string name="mapping_delete_title">Delete this recording?</string>

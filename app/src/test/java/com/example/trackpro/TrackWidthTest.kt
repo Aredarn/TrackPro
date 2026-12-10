@@ -172,4 +172,27 @@ class TrackWidthTest {
         } catch (_: IllegalArgumentException) {
         }
     }
+
+    @Test
+    fun `the exported edge points are a track width apart`() {
+        val sessions = centre(4) + leftEdge(3) + rightEdge(3)
+        val roles = List(4) { PassRole.CENTER } + List(3) { PassRole.LEFT_EDGE } + List(3) { PassRole.RIGHT_EDGE }
+        val track = process(sessions, roles)
+        val csv = com.example.trackpro.mapping.processing.ProcessedTrackExport.toCsv(track).trim().lines()
+        val cols = csv[0].split(',')
+        fun col(cells: List<String>, name: String) = cells[cols.indexOf(name)]
+        var checked = 0
+        for (line in csv.drop(1)) {
+            val c = line.split(',')
+            if (col(c, "left_edge_x_m").isEmpty() || col(c, "right_edge_x_m").isEmpty()) continue
+            val apart = kotlin.math.hypot(
+                col(c, "left_edge_x_m").toDouble() - col(c, "right_edge_x_m").toDouble(),
+                col(c, "left_edge_y_m").toDouble() - col(c, "right_edge_y_m").toDouble()
+            )
+            // The widths are written to 0.01 m each, so the sum is good to 0.02 m.
+            assertEquals(col(c, "left_width_m").toDouble() + col(c, "right_width_m").toDouble(), apart, 0.02)
+            checked++
+        }
+        assertTrue("checked $checked rows", checked > 500)
+    }
 }
