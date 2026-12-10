@@ -1,7 +1,7 @@
 # Pályatérképező adatnaplózó (Assetto Corsa pályákhoz) – lehetőségek
 
 Ág: `feature/track-mapping-logger` (a `feature/ai-assists` csúcsáról indítva).
-Állapot: **B + D kiválasztva** (2026-12-10); a 7–9. fejezet a telefon adataiból készült mérés, baud-költségvetés és felépítés. Kész (1. fázis, app-oldal, `app/.../mapping/`): UBX-keretolvasó, NAV-PVT dekóder, `MappingFix`, minőségkapu, kiesés-számláló, GPX/CSV export, 20 egységteszt. Hátra van: Bluetooth bináris olvasó (`MODE:MAP`), `mapping_fix` Room-tábla + migráció, felvétel képernyő, firmware (`TrackPro_ESP`), utófeldolgozás (D).
+Állapot: **B + D kiválasztva** (2026-12-10); a 7–9. fejezet a telefon adataiból készült mérés, baud-költségvetés és felépítés. Kész (1. fázis, app-oldal, `app/.../mapping/`): UBX-keretolvasó, NAV-PVT dekóder, `MappingFix`, minőségkapu, kiesés-számláló, GPX/CSV export, 20 egységteszt. 2. fázis kész: `BluetoothMappingClient` (nyers UBX a Bluetooth-on, `MODE:MAP`), `mapping_session` + `mapping_fix` Room-táblák (DB 12-es verzió, migráció, séma), `MappingRecorder`. Hátra van: felvétel képernyő és a normál GPS-szolgáltató szüneteltetése, firmware (`TrackPro_ESP`), utófeldolgozás (D).
 
 ## 1. Mi a valódi probléma?
 
@@ -192,3 +192,20 @@ integrálás, többmenetes átlag, magasság-összevetés a lidarral, GPX/CSV/Ge
   felvétellel) az appban tesztelhető. Új bináris olvasó kell az `LineStreamGpsProvider` mellé.
 
 Javaslat: **B2**, új `MODE:MAP` paranccsal, a régi JSON-vonal érintetlenül marad a drag/körhöz.
+
+## 10. ESP32 ↔ telefon protokoll (amit a firmware-nek tudnia kell)
+
+A telefon a Bluetooth SPP kapcsolat felépítése után (és minden újracsatlakozáskor) elküldi:
+
+```
+MODE:MAP\n
+RATE:25\n
+```
+
+- `MODE:MAP`: az ESP32 a vevő **nyers UBX bájtjait** adja tovább változtatás nélkül (a vevő `NAV-PVT`-t
+  küldjön 25 Hz-en, `NAV-SAT`-ot 1 Hz-en), és ugyanazt az SD-kártyára is írja. A JSON-sorok szünetelnek.
+- `RATE:25`: ugyanaz a parancs, mint a normál módban; a mapping módban a vevő mérési ráta.
+- A telefon csak a `NAV-PVT` (0x01 0x07, 92 B payload) keretet használja, a többit átugorja.
+- Ha az ESP32 firmware nem ismeri a `MODE:MAP`-ot, JSON-t küld tovább: a telefon ezt 4096 bájt
+  után "rossz protokoll"-ként jelzi (`MappingLinkHealth.wrongProtocol`).
+- Egy ESP32 egy SPP-klienst szolgál ki: mapping közben a normál GPS-szolgáltatót le kell állítani.

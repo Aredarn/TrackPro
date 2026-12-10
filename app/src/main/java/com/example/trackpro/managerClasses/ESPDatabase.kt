@@ -10,6 +10,7 @@ import com.example.trackpro.dao.CareerDao
 import com.example.trackpro.dao.DerivedDataDao
 import com.example.trackpro.dao.LapInfoDataDAO
 import com.example.trackpro.dao.LapTimeDataDAO
+import com.example.trackpro.dao.MappingDao
 import com.example.trackpro.dao.RawGPSDataDao
 import com.example.trackpro.dao.SectorTimeDataDAO
 import com.example.trackpro.dao.SessionDataDao
@@ -21,6 +22,8 @@ import com.example.trackpro.dao.VehicleInformationDAO
 import com.example.trackpro.dataClasses.DerivedData
 import com.example.trackpro.dataClasses.LapInfoData
 import com.example.trackpro.dataClasses.LapTimeData
+import com.example.trackpro.dataClasses.MappingFixData
+import com.example.trackpro.dataClasses.MappingSessionData
 import com.example.trackpro.dataClasses.RawGPSData
 import com.example.trackpro.dataClasses.DragPublication
 import com.example.trackpro.dataClasses.RemoteLink
@@ -46,8 +49,10 @@ import com.example.trackpro.dataClasses.VehicleInformationData
     SectorTimeData::class,
     RemoteLink::class,
     TrackPublication::class,
-    DragPublication::class
-], version = 11, exportSchema = true)
+    DragPublication::class,
+    MappingSessionData::class,
+    MappingFixData::class
+], version = 12, exportSchema = true)
 abstract class ESPDatabase : RoomDatabase() {
     abstract fun sessionDataDao(): SessionDataDao
     abstract fun rawGPSDataDao(): RawGPSDataDao
@@ -63,6 +68,8 @@ abstract class ESPDatabase : RoomDatabase() {
     abstract fun syncDao(): SyncDao
 
     abstract fun careerDao(): CareerDao
+
+    abstract fun mappingDao(): MappingDao
 
     companion object {
         @Volatile
@@ -272,6 +279,38 @@ abstract class ESPDatabase : RoomDatabase() {
         }
 
         /**
+         * v11 -> v12: the track-mapping logger. Two new tables and nothing else - no existing
+         * table is touched, so every session, lap and drag run is exactly as it was.
+         *
+         * The DDL is copied from Room's own export (schemas/.../12.json), down to the foreign
+         * key clause and the index name, so the result is the schema Room validates against.
+         */
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `mapping_session` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`startTime` INTEGER NOT NULL, `endTime` INTEGER, `name` TEXT NOT NULL, `receiver` TEXT, " +
+                        "`rateHz` INTEGER NOT NULL, `fixCount` INTEGER NOT NULL, `missingEpochs` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `mapping_fix` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`sessionId` INTEGER NOT NULL, `iTowMs` INTEGER NOT NULL, `utcMillis` INTEGER, " +
+                        "`latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `ellipsoidHeightM` REAL NOT NULL, " +
+                        "`mslHeightM` REAL NOT NULL, `hAccM` REAL NOT NULL, `vAccM` REAL NOT NULL, " +
+                        "`velNorthMps` REAL NOT NULL, `velEastMps` REAL NOT NULL, `velDownMps` REAL NOT NULL, " +
+                        "`groundSpeedMps` REAL NOT NULL, `headingDeg` REAL NOT NULL, `speedAccMps` REAL NOT NULL, " +
+                        "`headingAccDeg` REAL NOT NULL, `pDop` REAL NOT NULL, `fixType` INTEGER NOT NULL, " +
+                        "`numSv` INTEGER NOT NULL, `gnssFixOk` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`sessionId`) REFERENCES `mapping_session`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_mapping_fix_sessionId` ON `mapping_fix` (`sessionId`)"
+                )
+            }
+        }
+
+        /**
          * Every migration, in order. This is the single list the production database is
          * built with; the instrumented migration tests run exactly the same array so a
          * migration can't be tested but forgotten here, or vice versa.
@@ -286,7 +325,8 @@ abstract class ESPDatabase : RoomDatabase() {
             MIGRATION_7_8,
             MIGRATION_8_9,
             MIGRATION_9_10,
-            MIGRATION_10_11
+            MIGRATION_10_11,
+            MIGRATION_11_12
         )
 
         fun getInstance(context: Context): ESPDatabase {

@@ -29,7 +29,7 @@ private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34
 //
 // Only knows how to open that socket. Reading, parsing, commands and staying
 // connected are LineStreamGpsProvider's.
-class BluetoothClassicClient(private val context: Context) :
+open class BluetoothClassicClient(private val context: Context) :
     LineStreamGpsProvider(tag = "BluetoothClassicClient") {
 
     // BLUETOOTH_CONNECT is only a real runtime permission from API 31 onward;
