@@ -1,0 +1,498 @@
+package com.example.trackpro.screens.mapping
+
+import android.annotation.SuppressLint
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.trackpro.R
+import com.example.trackpro.TrackProApp
+import com.example.trackpro.components.Bezel
+import com.example.trackpro.components.ConfirmDeleteDialog
+import com.example.trackpro.components.DashAction
+import com.example.trackpro.components.Haptic
+import com.example.trackpro.components.Instrument
+import com.example.trackpro.components.KeepScreenOn
+import com.example.trackpro.components.PaddockCard
+import com.example.trackpro.components.Readout
+import com.example.trackpro.components.ScreenScaffold
+import com.example.trackpro.components.SegmentBar
+import com.example.trackpro.dataClasses.MappingSessionData
+import com.example.trackpro.dataClasses.toFix
+import com.example.trackpro.extrasForUI.TrackProTheme
+import com.example.trackpro.mapping.MappingExport
+import com.example.trackpro.mapping.MappingLinkHealth
+import com.example.trackpro.mapping.MappingProgress
+import com.example.trackpro.mapping.MappingStartError
+import com.example.trackpro.mapping.MappingState
+import com.example.trackpro.online.MessageText
+import com.example.trackpro.theme.Spacing
+import com.example.trackpro.theme.TrackProType
+import com.example.trackpro.theme.marking
+import com.example.trackpro.theme.markingDim
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+enum class MappingExportFormat { GPX, CSV }
+
+/** Everything the content draws, so it can be rendered (and tested) without a live recording. */
+data class MappingUiState(
+    val state: MappingState = MappingState.Idle,
+    val startError: MappingStartError? = null,
+    /** The paired ESP32's name, or null while none is selected. */
+    val deviceName: String? = null,
+    val progress: MappingProgress = MappingProgress(),
+    val health: MappingLinkHealth = MappingLinkHealth(),
+    val connected: Boolean = false,
+    val linkFailure: String? = null,
+    val overflowed: Long = 0,
+    val elapsedMs: Long = 0,
+    val sessions: List<MappingSessionData> = emptyList()
+)
+
+/**
+ * Track mapping: record the M10Q logger's raw epochs for building a map, and export them.
+ *
+ * Recording belongs to the application ([TrackProApp.mappingController]), not to this screen:
+ * going back, or to another app, leaves the session running. Reopening shows it as it is.
+ */
+@SuppressLint("MissingPermission")
+@Composable
+fun MappingScreen(
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onRequestBluetoothPermission: () -> Unit
+) {
+    val context = LocalContext.current
+    val app = context.applicationContext as TrackProApp
+    val controller = app.mappingController
+    val scope = rememberCoroutineScope()
+
+    val state by controller.state.collectAsState()
+    val startError by controller.startError.collectAsState()
+    val progress by controller.progress.collectAsState()
+    val health by controller.health.collectAsState()
+    val connected by controller.connected.collectAsState()
+    val linkFailure by controller.lastFailure.collectAsState()
+    val overflowed by controller.overflowed.collectAsState()
+    val sessions by remember { app.database.mappingDao().observeSessions() }.collectAsState(initial = emptyList())
+    val mac by app.selectedBtDeviceMac.collectAsState()
+
+    val deviceName = remember(mac) {
+        mac?.let { address ->
+            app.bluetoothClassicClient.getBondedDevices().find { it.address == address }?.name ?: address
+        }
+    }
+
+    // A ticking clock only while recording; the screen is otherwise static.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(state) {
+        while (state is MappingState.Recording) {
+            now = System.currentTimeMillis()
+            delay(500)
+        }
+    }
+    val elapsed = (state as? MappingState.Recording)?.let { (now - it.startedAt).coerceAtLeast(0) } ?: 0L
+
+    KeepScreenOn(enabled = state is MappingState.Recording)
+
+    val defaultName = stringResource(
+        R.string.mapping_default_name,
+        remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()) }
+    )
+
+    // -- Export: the system's own save dialog, so no storage permission and no FileProvider.
+    var pending by remember { mutableStateOf<MappingSessionData?>(null) }
+    val saved = stringResource(R.string.mapping_exported)
+    val failed = stringResource(R.string.mapping_export_failed)
+
+    fun export(uri: android.net.Uri?, format: MappingExportFormat) {
+        val session = pending
+        pending = null
+        if (uri == null || session == null) return
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val fixes = app.database.mappingDao().getFixes(session.id).map { it.toFix() }
+                    val text = when (format) {
+                        MappingExportFormat.GPX -> MappingExport.toGpx(session.name, fixes)
+                        MappingExportFormat.CSV -> MappingExport.toCsv(fixes)
+                    }
+                    context.contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
+                }.isSuccess
+            }
+            Toast.makeText(context, if (ok) saved else failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val gpxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) {
+        export(it, MappingExportFormat.GPX)
+    }
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) {
+        export(it, MappingExportFormat.CSV)
+    }
+    var toDelete by remember { mutableStateOf<MappingSessionData?>(null) }
+
+    MappingContent(
+        ui = MappingUiState(
+            state = state, startError = startError, deviceName = deviceName, progress = progress,
+            health = health, connected = connected, linkFailure = linkFailure, overflowed = overflowed,
+            elapsedMs = elapsed, sessions = sessions
+        ),
+        onBack = onBack,
+        onStart = {
+            scope.launch {
+                val started = controller.start(defaultName)
+                if (!started && controller.startError.value == MappingStartError.NO_PERMISSION) {
+                    onRequestBluetoothPermission()
+                }
+            }
+        },
+        onStop = { scope.launch { controller.stop() } },
+        onOpenSettings = onOpenSettings,
+        onExport = { session, format ->
+            pending = session
+            val file = session.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            when (format) {
+                MappingExportFormat.GPX -> gpxLauncher.launch("$file.gpx")
+                MappingExportFormat.CSV -> csvLauncher.launch("$file.csv")
+            }
+        },
+        onDelete = { toDelete = it }
+    )
+
+    toDelete?.let { session ->
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.mapping_delete_title),
+            message = stringResource(R.string.mapping_delete_message, session.name, session.fixCount.toString()),
+            onConfirm = {
+                toDelete = null
+                scope.launch { withContext(Dispatchers.IO) { app.database.mappingDao().deleteSession(session.id) } }
+            },
+            onDismiss = { toDelete = null }
+        )
+    }
+}
+
+@Composable
+fun MappingContent(
+    ui: MappingUiState,
+    onBack: () -> Unit,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onExport: (MappingSessionData, MappingExportFormat) -> Unit,
+    onDelete: (MappingSessionData) -> Unit
+) {
+    val recording = ui.state is MappingState.Recording || ui.state is MappingState.Stopping
+    val currentId = (ui.state as? MappingState.Recording)?.sessionId
+
+    ScreenScaffold(
+        title = stringResource(R.string.mapping_title),
+        onBack = onBack,
+        accent = when {
+            !recording -> TrackProTheme.colors.accent
+            ui.connected -> TrackProTheme.colors.deltaGood
+            else -> TrackProTheme.colors.danger
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(padding)
+                .padding(horizontal = Spacing.gutter)
+        ) {
+            Spacer(Modifier.height(Spacing.md))
+            if (recording) RecordingPanel(ui, onStop) else IdlePanel(ui, onStart, onOpenSettings)
+
+            Text(
+                stringResource(R.string.mapping_recordings),
+                style = TrackProType.titleMedium,
+                color = TrackProTheme.colors.marking,
+                modifier = Modifier.padding(top = Spacing.xl, bottom = Spacing.sm)
+            )
+            if (ui.sessions.isEmpty()) {
+                Text(
+                    stringResource(R.string.mapping_recordings_empty),
+                    style = TrackProType.body,
+                    color = TrackProTheme.colors.markingDim
+                )
+            } else {
+                Text(
+                    stringResource(R.string.mapping_export_hint),
+                    style = TrackProType.label,
+                    color = TrackProTheme.colors.markingDim
+                )
+                Spacer(Modifier.height(Spacing.sm))
+                ui.sessions.forEach { session ->
+                    SessionRow(session, busy = session.id == currentId, onExport = onExport, onDelete = onDelete)
+                    Spacer(Modifier.height(Spacing.md))
+                }
+            }
+            Spacer(Modifier.height(Spacing.xl))
+        }
+    }
+}
+
+@Composable
+private fun IdlePanel(ui: MappingUiState, onStart: () -> Unit, onOpenSettings: () -> Unit) {
+    PaddockCard {
+        Text(
+            stringResource(R.string.mapping_intro),
+            style = TrackProType.body,
+            color = TrackProTheme.colors.markingDim
+        )
+        Spacer(Modifier.height(Spacing.md))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(R.string.mapping_device), style = TrackProType.body, color = TrackProTheme.colors.markingDim)
+            Text(
+                ui.deviceName ?: stringResource(R.string.mapping_device_none),
+                style = TrackProType.titleMedium,
+                color = if (ui.deviceName != null) TrackProTheme.colors.marking else TrackProTheme.colors.deltaBad,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (ui.deviceName == null) {
+            Spacer(Modifier.height(Spacing.md))
+            DashAction(
+                label = stringResource(R.string.mapping_choose_device),
+                onClick = onOpenSettings,
+                compact = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+
+    ui.startError?.let { error ->
+        Spacer(Modifier.height(Spacing.md))
+        Text(
+            text = when (error) {
+                MappingStartError.NO_DEVICE -> stringResource(R.string.mapping_err_no_device)
+                MappingStartError.NO_PERMISSION -> stringResource(R.string.mapping_err_no_permission)
+                MappingStartError.DATABASE -> stringResource(R.string.mapping_err_database)
+            },
+            style = TrackProType.titleMedium,
+            color = TrackProTheme.colors.danger
+        )
+    }
+
+    Spacer(Modifier.height(Spacing.lg))
+    DashAction(
+        label = stringResource(R.string.mapping_start),
+        detail = stringResource(R.string.mapping_start_detail),
+        onClick = onStart,
+        enabled = ui.state == MappingState.Idle,
+        primary = true,
+        icon = Icons.Default.PlayArrow,
+        haptic = Haptic.Confirm
+    )
+}
+
+@Composable
+private fun RecordingPanel(ui: MappingUiState, onStop: () -> Unit) {
+    val p = ui.progress
+    val h = ui.health
+    val total = p.accepted + p.rejected
+    val goodShare = if (total == 0L) 0f else p.accepted.toFloat() / total
+    val last = p.lastFix
+    val stopping = ui.state is MappingState.Stopping
+
+    PaddockCard {
+        Readout(
+            value = p.stored.toString(),
+            caption = stringResource(R.string.mapping_fixes_stored),
+            valueSize = 56.sp,
+            valueColor = if (ui.connected) TrackProTheme.colors.marking else TrackProTheme.colors.markingDim
+        )
+        Spacer(Modifier.height(Spacing.md))
+        SegmentBar(
+            signedFraction = goodShare,
+            activeColor = if (goodShare >= 0.9f) TrackProTheme.colors.deltaGood else TrackProTheme.colors.deltaBad,
+            bidirectional = false,
+            height = 14.dp
+        )
+        Spacer(Modifier.height(Spacing.xs))
+        Text(
+            stringResource(R.string.mapping_good_share, String.format(Locale.US, "%.0f", goodShare * 100)),
+            style = TrackProType.label,
+            color = TrackProTheme.colors.markingDim
+        )
+    }
+
+    Spacer(Modifier.height(Spacing.md))
+    PaddockCard(padding = Spacing.xs) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Instrument(
+                label = stringResource(R.string.mapping_link),
+                value = if (ui.connected) stringResource(R.string.hud_live) else stringResource(R.string.rig_offline),
+                valueColor = if (ui.connected) TrackProTheme.colors.deltaGood else TrackProTheme.colors.danger,
+                valueSize = 16.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Bezel(vertical = true)
+            Instrument(
+                label = stringResource(R.string.mapping_elapsed),
+                value = formatElapsed(ui.elapsedMs),
+                valueSize = 16.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Bezel(vertical = true)
+            Instrument(
+                label = stringResource(R.string.mapping_loss),
+                value = String.format(Locale.US, "%.1f%%", h.lossRatio * 100),
+                valueColor = if (h.lossRatio > 0.05) TrackProTheme.colors.deltaBad else null,
+                valueSize = 16.sp,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Bezel()
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Instrument(
+                label = stringResource(R.string.mapping_hacc),
+                value = last?.let { String.format(Locale.US, "%.2f m", it.hAccM) } ?: "—",
+                valueSize = 16.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Bezel(vertical = true)
+            Instrument(
+                label = stringResource(R.string.mapping_vacc),
+                value = last?.let { String.format(Locale.US, "%.2f m", it.vAccM) } ?: "—",
+                valueSize = 16.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Bezel(vertical = true)
+            Instrument(
+                label = stringResource(R.string.mapping_pdop),
+                value = last?.let { String.format(Locale.US, "%.2f", it.pDop) } ?: "—",
+                valueSize = 16.sp,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+
+    // Faults are drawn at least as bright as health, never dimmer.
+    val warnings = buildList<String> {
+        if (h.wrongProtocol) add(stringResource(R.string.mapping_warn_protocol))
+        if (!ui.connected) {
+            val reason = MessageText.localize(ui.linkFailure)
+            add(if (reason.isNullOrBlank()) stringResource(R.string.mapping_warn_link) else stringResource(R.string.mapping_warn_link_reason, reason))
+        } else if (last != null && (!last.gnssFixOk || last.fixType < 3)) {
+            add(stringResource(R.string.mapping_warn_nofix))
+        }
+        p.writeError?.let { add(stringResource(R.string.mapping_warn_storage, it)) }
+        if (p.droppedByStorage > 0) add(stringResource(R.string.mapping_warn_dropped, p.droppedByStorage.toString()))
+        if (ui.overflowed > 0) add(stringResource(R.string.mapping_warn_overflow, ui.overflowed.toString()))
+    }
+    warnings.forEach {
+        Spacer(Modifier.height(Spacing.md))
+        Text(it, style = TrackProType.titleMedium, color = TrackProTheme.colors.danger)
+    }
+
+    Spacer(Modifier.height(Spacing.lg))
+    DashAction(
+        label = stringResource(R.string.mapping_stop),
+        onClick = onStop,
+        enabled = !stopping,
+        primary = true,
+        accent = TrackProTheme.colors.danger,
+        icon = Icons.Default.Stop,
+        haptic = Haptic.Confirm
+    )
+}
+
+@Composable
+private fun SessionRow(
+    session: MappingSessionData,
+    busy: Boolean,
+    onExport: (MappingSessionData, MappingExportFormat) -> Unit,
+    onDelete: (MappingSessionData) -> Unit
+) {
+    val lossShare = if (session.fixCount + session.missingEpochs == 0L) 0.0
+    else session.missingEpochs.toDouble() / (session.fixCount + session.missingEpochs)
+    val closed = session.endTime != null || busy
+    PaddockCard {
+        Text(
+            session.name,
+            style = TrackProType.titleMedium,
+            color = TrackProTheme.colors.marking,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            stringResource(
+                R.string.mapping_row_detail,
+                session.fixCount.toString(),
+                String.format(Locale.US, "%.1f%%", lossShare * 100)
+            ) + if (session.endTime == null && !busy) " · " + stringResource(R.string.mapping_unclosed) else "",
+            style = TrackProType.label,
+            color = if (closed) TrackProTheme.colors.markingDim else TrackProTheme.colors.deltaBad
+        )
+        Spacer(Modifier.height(Spacing.md))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            DashAction(
+                label = stringResource(R.string.mapping_export_gpx),
+                onClick = { onExport(session, MappingExportFormat.GPX) },
+                enabled = !busy,
+                compact = true,
+                modifier = Modifier.weight(1f)
+            )
+            DashAction(
+                label = stringResource(R.string.mapping_export_csv),
+                onClick = { onExport(session, MappingExportFormat.CSV) },
+                enabled = !busy,
+                compact = true,
+                modifier = Modifier.weight(1f)
+            )
+            DashAction(
+                label = stringResource(R.string.common_delete),
+                onClick = { onDelete(session) },
+                enabled = !busy,
+                compact = true,
+                accent = TrackProTheme.colors.danger,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+private fun formatElapsed(ms: Long): String {
+    val total = ms / 1000
+    return String.format(Locale.US, "%d:%02d", total / 60, total % 60)
+}

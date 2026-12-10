@@ -73,6 +73,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 @Composable
 fun ESPConnectionTestScreen(
     onNavigateToSettings: () -> Unit,
+    onOpenMapping: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -317,6 +318,22 @@ fun ESPConnectionTestScreen(
                         else TrackProTheme.colors.markingDim,
                         style = TrackProType.label.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
                         lineHeight = 16.sp
+                    )
+                }
+
+                // -- Track mapping -------------------------
+                DashGroup(stringResource(R.string.mapping_group)) {
+                    Text(
+                        text = stringResource(R.string.mapping_group_hint),
+                        style = TrackProType.body,
+                        color = TrackProTheme.colors.markingDim
+                    )
+                    Spacer(Modifier.height(Spacing.md))
+                    DashAction(
+                        label = stringResource(R.string.mapping_open),
+                        onClick = onOpenMapping,
+                        compact = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 

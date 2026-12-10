@@ -102,6 +102,15 @@ import com.example.trackpro.managerClasses.ESPDatabase
 import com.example.trackpro.managerClasses.TrackSeeder
 import com.example.trackpro.managerClasses.gpsDataManagers.ESPTcpClient
 import com.example.trackpro.managerClasses.gpsDataManagers.BluetoothClassicClient
+import com.example.trackpro.managerClasses.gpsDataManagers.BluetoothMappingClient
+import com.example.trackpro.managerClasses.RecordingService
+import com.example.trackpro.mapping.ForegroundHold
+import com.example.trackpro.mapping.GpsLinkArbiter
+import com.example.trackpro.mapping.MappingLink
+import com.example.trackpro.mapping.MappingRecorder
+import com.example.trackpro.mapping.MappingSessionController
+import com.example.trackpro.mapping.MappingStartError
+import com.example.trackpro.screens.mapping.MappingScreen
 import com.example.trackpro.managerClasses.JsonReader
 import com.example.trackpro.managerClasses.SessionManager
 import com.example.trackpro.online.OnlineServices
@@ -206,6 +215,49 @@ class TrackProApp : Application() {
 
     val bluetoothClassicClient: BluetoothClassicClient by lazy {
         BluetoothClassicClient(this)
+    }
+
+    /** The same Bluetooth link in track-mapping mode. Never started alongside [bluetoothClassicClient]. */
+    val bluetoothMappingClient: BluetoothMappingClient by lazy { BluetoothMappingClient(this) }
+
+    /**
+     * The one mapping session, owned here so it survives leaving its screen. It takes the
+     * Bluetooth link from the normal GPS provider while it records and hands it back afterwards.
+     */
+    val mappingController: MappingSessionController by lazy {
+        val client = bluetoothMappingClient
+        MappingSessionController(
+            link = object : MappingLink {
+                override val fixes = client.fixes
+                override val health = client.health
+                override val connected = client.connectionStatus
+                override val lastFailure = client.lastFailure
+                override val overflowed = client.overflowed
+                override fun start() = client.start()
+                override fun stop() = client.stop()
+            },
+            // Its own scope: writing 25 fixes a second has no business on the main thread.
+            recorder = MappingRecorder(
+                dao = database.mappingDao(),
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            ),
+            arbiter = object : GpsLinkArbiter {
+                override fun pause() = gpsManager.stopActiveProvider()
+                override fun resume() = gpsManager.startActiveProvider()
+            },
+            foreground = object : ForegroundHold {
+                // Always the ESP32, whatever source the lap timer is set to.
+                override fun acquire() = RecordingService.acquire(this@TrackProApp, "mapping", phoneGps = false)
+                override fun release() = RecordingService.release(this@TrackProApp, "mapping")
+            },
+            precondition = {
+                when {
+                    !client.hasBluetoothPermission() -> MappingStartError.NO_PERMISSION
+                    selectedBtDeviceMac.value == null -> MappingStartError.NO_DEVICE
+                    else -> null
+                }
+            }
+        )
     }
 
     val phoneGpsProvider: PhoneGpsProvider by lazy {
@@ -534,7 +586,15 @@ class MainActivity : ComponentActivity() {
                     composable("esptest") {
                         ESPConnectionTestScreen(
                             onNavigateToSettings = { navController.navigate("settings") },
+                            onOpenMapping = { navController.navigate("mapping") },
                             onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable("mapping") {
+                        MappingScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpenSettings = { navController.navigate("settings") },
+                            onRequestBluetoothPermission = { requestBluetoothPermissionIfNeeded() }
                         )
                     }
                     composable(

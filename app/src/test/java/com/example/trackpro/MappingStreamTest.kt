@@ -48,43 +48,6 @@ class MappingStreamTest {
         return byteArrayOf(0xB5.toByte(), 0x62) + body + byteArrayOf(a.toByte(), b.toByte())
     }
 
-    private class FakeMappingDao : MappingDao {
-        val sessions = mutableListOf<MappingSessionData>()
-        val rows = mutableListOf<MappingFixData>()
-        var failWrites = 0
-        var insertCalls = 0
-        private var nextId = 1L
-
-        override suspend fun insertSession(session: MappingSessionData): Long {
-            val id = nextId++
-            sessions.add(session.copy(id = id))
-            return id
-        }
-
-        override suspend fun insertFixes(fixes: List<MappingFixData>) {
-            insertCalls++
-            if (failWrites > 0) { failWrites--; throw java.io.IOException("disk full") }
-            rows.addAll(fixes)
-        }
-
-        override suspend fun updateProgress(id: Long, fixCount: Long, missingEpochs: Long) {
-            sessions.replaceAll { if (it.id == id) it.copy(fixCount = fixCount, missingEpochs = missingEpochs) else it }
-        }
-
-        override suspend fun finishSession(id: Long, endTime: Long, fixCount: Long, missingEpochs: Long) {
-            sessions.replaceAll {
-                if (it.id == id) it.copy(endTime = endTime, fixCount = fixCount, missingEpochs = missingEpochs) else it
-            }
-        }
-
-        override fun observeSessions(): Flow<List<MappingSessionData>> = flowOf(sessions.toList())
-        override suspend fun getSession(id: Long) = sessions.firstOrNull { it.id == id }
-        override suspend fun getUnfinishedSessions() = sessions.filter { it.endTime == null }
-        override suspend fun getFixes(sessionId: Long) = rows.filter { it.sessionId == sessionId }
-        override suspend fun countFixes(sessionId: Long) = rows.count { it.sessionId == sessionId }.toLong()
-        override suspend fun deleteSession(id: Long) { sessions.removeAll { it.id == id }; rows.removeAll { it.sessionId == id } }
-    }
-
     private fun fix(iTow: Long, hAcc: Double = 1.2) = MappingFix(
         iTowMs = iTow, utcMillis = null, latitude = 47.0, longitude = 17.5, ellipsoidHeightM = 260.0,
         mslHeightM = 220.0, hAccM = hAcc, vAccM = 2.0, velNorthMps = 0.0, velEastMps = 0.0, velDownMps = 0.0,

@@ -795,4 +795,47 @@
     <string name="coach_chip_ref">Best lap %1$s</string>
     <string name="coach_chip_waiting">Coach: finish a lap first</string>
     <string name="coach_chip_searching">Coach: find your line</string>
+
+    <!-- Track mapping logger -->
+    <string name="mapping_group">Track mapping</string>
+    <string name="mapping_group_hint">Record raw 25 Hz receiver data from the M10Q logger to build an Assetto Corsa track map.</string>
+    <string name="mapping_open">Open mapping logger</string>
+    <string name="mapping_title">Track mapping</string>
+    <string name="mapping_intro">Drive the track steadily. Every receiver epoch is stored with its accuracy estimates, and poor ones are filtered out later, not now. The ESP32 needs the mapping firmware (MODE:MAP).</string>
+    <string name="mapping_device">Bluetooth device</string>
+    <string name="mapping_device_none">None selected</string>
+    <string name="mapping_choose_device">Choose device</string>
+    <string name="mapping_start">Start recording</string>
+    <string name="mapping_start_detail">25 Hz · raw UBX over Bluetooth</string>
+    <string name="mapping_stop">Stop and save</string>
+    <string name="mapping_err_no_device">Pick the ESP32 in Settings first.</string>
+    <string name="mapping_err_no_permission">Allow Bluetooth access, then press Start again.</string>
+    <string name="mapping_err_database">Could not open a recording in the database.</string>
+    <string name="mapping_fixes_stored">FIXES STORED</string>
+    <string name="mapping_good_share">GOOD FIXES %1$s%%</string>
+    <string name="mapping_link">LINK</string>
+    <string name="mapping_elapsed">TIME</string>
+    <string name="mapping_loss">LOST</string>
+    <string name="mapping_hacc">H ACC</string>
+    <string name="mapping_vacc">V ACC</string>
+    <string name="mapping_pdop">PDOP</string>
+    <string name="mapping_warn_protocol">The ESP32 is still sending JSON: its firmware does not support mapping mode yet.</string>
+    <string name="mapping_warn_link">No link to the ESP32. Reconnecting.</string>
+    <string name="mapping_warn_link_reason">No link to the ESP32 (%1$s). Reconnecting.</string>
+    <string name="mapping_warn_nofix">Waiting for a GNSS fix.</string>
+    <string name="mapping_warn_storage">Cannot write to storage (%1$s). Retrying; nothing is lost yet.</string>
+    <string name="mapping_warn_dropped">%1$s fixes were lost because storage stayed unwritable.</string>
+    <string name="mapping_warn_overflow">%1$s fixes were dropped by the app.</string>
+    <string name="mapping_recordings">Recordings</string>
+    <string name="mapping_recordings_empty">No recordings yet.</string>
+    <string name="mapping_export_hint">GPX holds the good fixes only. CSV holds every fix with its verdict.</string>
+    <string name="mapping_row_detail">%1$s fixes · %2$s lost</string>
+    <string name="mapping_unclosed">not closed properly</string>
+    <string name="mapping_export_gpx">GPX</string>
+    <string name="mapping_export_csv">CSV</string>
+    <string name="mapping_exported">Saved.</string>
+    <string name="mapping_export_failed">Could not save the file.</string>
+    <string name="mapping_delete_title">Delete this recording?</string>
+    <string name="mapping_delete_message">%1$s and its %2$s fixes will be deleted from the phone. The copy on the ESP32 SD card is not touched.</string>
+    <string name="mapping_default_name">Mapping %1$s</string>
 </resources>

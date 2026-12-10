@@ -795,4 +795,47 @@
     <string name="coach_chip_ref">Legjobb kör %1$s</string>
     <string name="coach_chip_waiting">Edző: előbb fuss egy kört</string>
     <string name="coach_chip_searching">Edző: keresem az ívet</string>
+
+    <!-- Track mapping logger -->
+    <string name="mapping_group">Pályatérképezés</string>
+    <string name="mapping_group_hint">Nyers, 25 Hz-es vevőadat rögzítése az M10Q naplózóból Assetto Corsa pályatérképhez.</string>
+    <string name="mapping_open">Térképező naplózó megnyitása</string>
+    <string name="mapping_title">Pályatérképezés</string>
+    <string name="mapping_intro">Vezess egyenletesen a pályán. A telefon minden vevő-epochot eltárol a pontossági becslésekkel együtt, a gyenge mintákat később szűri ki, nem most. Az ESP32-n a térképező firmware kell (MODE:MAP).</string>
+    <string name="mapping_device">Bluetooth eszköz</string>
+    <string name="mapping_device_none">Nincs kiválasztva</string>
+    <string name="mapping_choose_device">Eszköz választása</string>
+    <string name="mapping_start">Felvétel indítása</string>
+    <string name="mapping_start_detail">25 Hz · nyers UBX Bluetooth-on</string>
+    <string name="mapping_stop">Leállítás és mentés</string>
+    <string name="mapping_err_no_device">Előbb válaszd ki az ESP32-t a Beállításokban.</string>
+    <string name="mapping_err_no_permission">Engedélyezd a Bluetooth-hozzáférést, aztán indítsd újra.</string>
+    <string name="mapping_err_database">Nem sikerült megnyitni a felvételt az adatbázisban.</string>
+    <string name="mapping_fixes_stored">TÁROLT MINTA</string>
+    <string name="mapping_good_share">JÓ MINTA %1$s%%</string>
+    <string name="mapping_link">KAPCSOLAT</string>
+    <string name="mapping_elapsed">IDŐ</string>
+    <string name="mapping_loss">ELVESZETT</string>
+    <string name="mapping_hacc">VÍZSZ. HIBA</string>
+    <string name="mapping_vacc">FÜGG. HIBA</string>
+    <string name="mapping_pdop">PDOP</string>
+    <string name="mapping_warn_protocol">Az ESP32 még JSON-t küld: a firmware még nem támogatja a térképező módot.</string>
+    <string name="mapping_warn_link">Nincs kapcsolat az ESP32-vel. Újracsatlakozás.</string>
+    <string name="mapping_warn_link_reason">Nincs kapcsolat az ESP32-vel (%1$s). Újracsatlakozás.</string>
+    <string name="mapping_warn_nofix">GNSS-fixre várok.</string>
+    <string name="mapping_warn_storage">Nem tudok a tárhelyre írni (%1$s). Újrapróbálom, egyelőre semmi nem veszett el.</string>
+    <string name="mapping_warn_dropped">%1$s minta elveszett, mert a tárhely sokáig nem volt írható.</string>
+    <string name="mapping_warn_overflow">%1$s mintát eldobott az app.</string>
+    <string name="mapping_recordings">Felvételek</string>
+    <string name="mapping_recordings_empty">Még nincs felvétel.</string>
+    <string name="mapping_export_hint">A GPX csak a jó mintákat tartalmazza. A CSV minden mintát, az ítéletükkel együtt.</string>
+    <string name="mapping_row_detail">%1$s minta · %2$s elveszett</string>
+    <string name="mapping_unclosed">nem zárult le rendesen</string>
+    <string name="mapping_export_gpx">GPX</string>
+    <string name="mapping_export_csv">CSV</string>
+    <string name="mapping_exported">Mentve.</string>
+    <string name="mapping_export_failed">Nem sikerült menteni a fájlt.</string>
+    <string name="mapping_delete_title">Törlöd ezt a felvételt?</string>
+    <string name="mapping_delete_message">%1$s és %2$s mintája törlődik a telefonról. Az ESP32 SD-kártyáján lévő másolat érintetlen marad.</string>
+    <string name="mapping_default_name">Térképezés %1$s</string>
 </resources>

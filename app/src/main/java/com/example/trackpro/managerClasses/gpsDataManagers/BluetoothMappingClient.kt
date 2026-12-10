@@ -44,6 +44,13 @@ class BluetoothMappingClient(
     /** Fixes the app itself had to drop because the consumer fell behind. Should stay 0. */
     val overflowed: StateFlow<Long> = _overflowed.asStateFlow()
 
+    /** A new session starts from clean numbers, not the last session's. */
+    override fun start() {
+        _health.value = MappingLinkHealth()
+        _overflowed.value = 0
+        super.start()
+    }
+
     override suspend fun consume(link: Link, self: Job, onData: () -> Unit) {
         // A fresh decoder per link: a reconnect must not read the new stream against old framing
         // or old time-of-week.
