@@ -838,6 +838,11 @@
     <string name="mapping_processing">Building the map…</string>
     <string name="mapping_map_empty">Not enough good data for a map: it needs at least 100 m of usable fixes.</string>
     <string name="mapping_map_saved">Saved: %1$d passes, %2$s km, %3$d thin stretches.</string>
+    <string name="mapping_select">Select recording</string>
+    <string name="mapping_select_hint">Tick two or more recordings of the same road to combine them into one map: each day\'s receiver error averages out. Use recordings from one receiver only.</string>
+    <string name="mapping_selected_count">%1$d recordings selected</string>
+    <string name="mapping_selection_clear">Clear selection</string>
+    <string name="mapping_combined_name">Combined map (%1$d recordings)</string>
     <string name="mapping_exported">Saved.</string>
     <string name="mapping_export_failed">Could not save the file.</string>
     <string name="mapping_delete_title">Delete this recording?</string>

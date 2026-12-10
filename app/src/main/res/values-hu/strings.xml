@@ -838,6 +838,11 @@
     <string name="mapping_processing">Térkép készül…</string>
     <string name="mapping_map_empty">Nincs elég jó adat a térképhez: legalább 100 m használható mintára van szükség.</string>
     <string name="mapping_map_saved">Mentve: %1$d menet, %2$s km, %3$d vékony szakasz.</string>
+    <string name="mapping_select">Felvétel kijelölése</string>
+    <string name="mapping_select_hint">Jelölj ki két vagy több felvételt ugyanarról az útról, és egy térképpé vonhatók össze: a napi vevőhibák kiátlagolódnak. Csak egy vevő felvételeit használd.</string>
+    <string name="mapping_selected_count">%1$d felvétel kijelölve</string>
+    <string name="mapping_selection_clear">Kijelölés törlése</string>
+    <string name="mapping_combined_name">Összevont térkép (%1$d felvétel)</string>
     <string name="mapping_exported">Mentve.</string>
     <string name="mapping_export_failed">Nem sikerült menteni a fájlt.</string>
     <string name="mapping_delete_title">Törlöd ezt a felvételt?</string>

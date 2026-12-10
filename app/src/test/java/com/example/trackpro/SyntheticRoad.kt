@@ -64,6 +64,8 @@ class SyntheticRoad(
         /** Amplitude of this run's slow height drift. */
         val heightDriftM: Double = 3.0,
         val heightNoiseM: Double = 0.4,
+        /** Height error shared by every run of one day (the sky, the atmosphere), added to all of them. */
+        val commonHeightM: Double = 0.0,
         val spikes: Boolean = false,
         val reverse: Boolean = false,
         val fromM: Double = 0.0,
@@ -103,7 +105,7 @@ class SyntheticRoad(
             val nx = -sin(theta[i]); val ny = cos(theta[i])
             val px = x[i] + lane * nx + biasX(s) + rng.nextGaussian() * run.positionNoiseM
             val py = y[i] + lane * ny + biasY(s) + rng.nextGaussian() * run.positionNoiseM
-            var zz = z[i] + offsetZ + driftZ(s) + rng.nextGaussian() * run.heightNoiseM
+            var zz = z[i] + offsetZ + run.commonHeightM + driftZ(s) + rng.nextGaussian() * run.heightNoiseM
             if (!spikeAt.isNaN() && abs(s - spikeAt) < 30.0) zz -= 25.0 // the s59 kind: 40 m dips for a few seconds
             val travel = if (run.reverse) theta[i] + PI else theta[i]
             val compass = Math.floorMod(((90.0 - Math.toDegrees(travel) + rng.nextGaussian() * run.headingNoiseDeg) * 100).toLong(), 36_000L) / 100.0

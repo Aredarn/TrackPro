@@ -281,6 +281,25 @@ class TrackProcessingTest {
         assertNull(TrackProcessor.process(listOf(sevenRuns()[0].take(10))))
     }
 
+    @Test
+    fun `recordings from different days average each day's own height error out`() {
+        // Each day has an error all its runs share (here +3.0 m and -2.5 m). Within one day it cannot be
+        // told from the road; across days it can, because the two days disagree.
+        fun day(common: Double, seed: Long) = (0 until 4).map { i ->
+            road.drive(
+                SyntheticRoad.Run(laneOffsetM = (i - 2) * 0.4, commonHeightM = common, iTowStart = 100_000_000L + i * 1_000_000L),
+                Random(seed + i)
+            )
+        }
+        val dayA = day(3.0, 100)
+        val dayB = day(-2.5, 200)
+        val alone = listOf(dayA, dayB).map { score(TrackProcessor.process(it)!!).elevationRms }
+        val together = score(TrackProcessor.process(dayA + dayB)!!)
+        println("height error: day A alone ${"%.2f".format(alone[0])} m, day B alone ${"%.2f".format(alone[1])} m, both ${"%.2f".format(together.elevationRms)} m")
+        assertTrue("both ${together.elevationRms} vs alone $alone", together.elevationRms < 0.5 * alone.min())
+        assertTrue(together.lateralRms < 0.5)
+    }
+
     // ── Height: reference fusion ──────────────────────────────────────────────────────────
 
     @Test

@@ -7,7 +7,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,8 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +51,7 @@ import com.example.trackpro.components.KeepScreenOn
 import com.example.trackpro.components.PaddockCard
 import com.example.trackpro.components.Readout
 import com.example.trackpro.components.ScreenScaffold
+import com.example.trackpro.components.pressable
 import com.example.trackpro.components.SegmentBar
 import com.example.trackpro.dataClasses.MappingSessionData
 import com.example.trackpro.dataClasses.toFix
@@ -62,6 +68,7 @@ import com.example.trackpro.mapping.processing.looksLikeLoop
 import com.example.trackpro.online.MessageText
 import com.example.trackpro.theme.Spacing
 import com.example.trackpro.theme.TrackProType
+import com.example.trackpro.theme.bezel
 import com.example.trackpro.theme.marking
 import com.example.trackpro.theme.markingDim
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +93,9 @@ data class MappingUiState(
     val linkFailure: String? = null,
     val overflowed: Long = 0,
     val elapsedMs: Long = 0,
-    val sessions: List<MappingSessionData> = emptyList()
+    val sessions: List<MappingSessionData> = emptyList(),
+    /** Recordings ticked for a combined map. */
+    val selectedIds: Set<Long> = emptySet()
 )
 
 /**
@@ -133,6 +142,7 @@ fun MappingScreen(
     }
     val elapsed = (state as? MappingState.Recording)?.let { (now - it.startedAt).coerceAtLeast(0) } ?: 0L
 
+    val currentSessionId = (state as? MappingState.Recording)?.sessionId
     KeepScreenOn(enabled = state is MappingState.Recording)
 
     val defaultName = stringResource(
@@ -141,7 +151,9 @@ fun MappingScreen(
     )
 
     // -- Export: the system's own save dialog, so no storage permission and no FileProvider.
-    var pending by remember { mutableStateOf<MappingSessionData?>(null) }
+    var pending by remember { mutableStateOf<List<MappingSessionData>>(emptyList()) }
+    var selected by remember { mutableStateOf(setOf<Long>()) }
+    val combinedName = stringResource(R.string.mapping_combined_name, selected.size)
     val saved = stringResource(R.string.mapping_exported)
     val failed = stringResource(R.string.mapping_export_failed)
 
@@ -150,33 +162,34 @@ fun MappingScreen(
     val mapSaved = stringResource(R.string.mapping_map_saved)
 
     fun export(uri: android.net.Uri?, format: MappingExportFormat) {
-        val session = pending
-        pending = null
-        if (uri == null || session == null) return
-        if (format == MappingExportFormat.MAP_CSV || format == MappingExportFormat.MAP_GEOJSON) {
-            Toast.makeText(context, processing, Toast.LENGTH_SHORT).show()
-        }
+        val sessionsToExport = pending
+        pending = emptyList()
+        if (uri == null || sessionsToExport.isEmpty()) return
+        val isMap = format == MappingExportFormat.MAP_CSV || format == MappingExportFormat.MAP_GEOJSON
+        if (isMap) Toast.makeText(context, processing, Toast.LENGTH_SHORT).show()
         scope.launch {
             // Heavy work (a session is tens of thousands of fixes) and file IO: never on the main thread.
             val message = withContext(Dispatchers.IO) {
                 runCatching {
-                    val fixes = app.database.mappingDao().getFixes(session.id).map { it.toFix() }
-                    val text = when (format) {
-                        MappingExportFormat.GPX -> MappingExport.toGpx(session.name, fixes)
-                        MappingExportFormat.CSV -> MappingExport.toCsv(fixes)
-                        MappingExportFormat.MAP_CSV, MappingExportFormat.MAP_GEOJSON -> {
-                            val track = TrackProcessor.process(
-                                listOf(fixes), ProcessingConfig(closed = looksLikeLoop(fixes))
-                            ) ?: return@runCatching mapEmpty
-                            val body = if (format == MappingExportFormat.MAP_CSV) ProcessedTrackExport.toCsv(track)
-                            else ProcessedTrackExport.toGeoJson(session.name, track)
-                            context.contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
-                            return@runCatching String.format(
-                                mapSaved, track.passCount, String.format(Locale.US, "%.2f", track.lengthM / 1000), track.weakSpans.size
-                            )
-                        }
+                    val sets = sessionsToExport.map { s -> app.database.mappingDao().getFixes(s.id).map { it.toFix() } }
+                    val body = if (isMap) {
+                        // Several recordings go in as separate recordings: every lap and run of every
+                        // day is one pass, so each day's receiver error averages out against the others.
+                        val loops = sets.count { looksLikeLoop(it) }
+                        val track = TrackProcessor.process(sets, ProcessingConfig(closed = loops * 2 > sets.size))
+                            ?: return@runCatching mapEmpty
+                        val name = if (sessionsToExport.size == 1) sessionsToExport[0].name else combinedName
+                        val text = if (format == MappingExportFormat.MAP_CSV) ProcessedTrackExport.toCsv(track)
+                        else ProcessedTrackExport.toGeoJson(name, track)
+                        context.contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
+                        return@runCatching String.format(
+                            mapSaved, track.passCount, String.format(Locale.US, "%.2f", track.lengthM / 1000), track.weakSpans.size
+                        )
+                    } else {
+                        val first = sessionsToExport[0]
+                        if (format == MappingExportFormat.GPX) MappingExport.toGpx(first.name, sets[0]) else MappingExport.toCsv(sets[0])
                     }
-                    context.contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
+                    context.contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
                     saved
                 }.getOrDefault(failed)
             }
@@ -202,7 +215,9 @@ fun MappingScreen(
         ui = MappingUiState(
             state = state, startError = startError, deviceName = deviceName, progress = progress,
             health = health, connected = connected, linkFailure = linkFailure, overflowed = overflowed,
-            elapsedMs = elapsed, sessions = sessions
+            elapsedMs = elapsed, sessions = sessions,
+            // Only finished recordings can be combined; the one still running is not offered.
+            selectedIds = selected.intersect(sessions.filter { it.id != currentSessionId }.map { it.id }.toSet())
         ),
         onBack = onBack,
         onStart = {
@@ -215,8 +230,21 @@ fun MappingScreen(
         },
         onStop = { scope.launch { controller.stop() } },
         onOpenSettings = onOpenSettings,
+        onToggleSelect = { id -> selected = if (id in selected) selected - id else selected + id },
+        onClearSelection = { selected = emptySet() },
+        onExportSelected = { format ->
+            val chosen = sessions.filter { it.id in selected && it.id != currentSessionId }
+            if (chosen.isNotEmpty()) {
+                pending = chosen
+                when (format) {
+                    MappingExportFormat.MAP_CSV -> mapCsvLauncher.launch("mapping-combined-map.csv")
+                    MappingExportFormat.MAP_GEOJSON -> mapJsonLauncher.launch("mapping-combined-map.geojson")
+                    else -> {}
+                }
+            }
+        },
         onExport = { session, format ->
-            pending = session
+            pending = listOf(session)
             val file = session.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
             when (format) {
                 MappingExportFormat.GPX -> gpxLauncher.launch("$file.gpx")
@@ -249,7 +277,10 @@ fun MappingContent(
     onStop: () -> Unit,
     onOpenSettings: () -> Unit,
     onExport: (MappingSessionData, MappingExportFormat) -> Unit,
-    onDelete: (MappingSessionData) -> Unit
+    onDelete: (MappingSessionData) -> Unit,
+    onToggleSelect: (Long) -> Unit = {},
+    onClearSelection: () -> Unit = {},
+    onExportSelected: (MappingExportFormat) -> Unit = {}
 ) {
     val recording = ui.state is MappingState.Recording || ui.state is MappingState.Stopping
     val currentId = (ui.state as? MappingState.Recording)?.sessionId
@@ -291,9 +322,24 @@ fun MappingContent(
                     style = TrackProType.label,
                     color = TrackProTheme.colors.markingDim
                 )
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    stringResource(R.string.mapping_select_hint),
+                    style = TrackProType.label,
+                    color = TrackProTheme.colors.markingDim
+                )
                 Spacer(Modifier.height(Spacing.sm))
+                if (ui.selectedIds.size >= 2) {
+                    CombineBar(ui.selectedIds.size, onExportSelected, onClearSelection)
+                    Spacer(Modifier.height(Spacing.md))
+                }
                 ui.sessions.forEach { session ->
-                    SessionRow(session, busy = session.id == currentId, onExport = onExport, onDelete = onDelete)
+                    SessionRow(
+                        session, busy = session.id == currentId,
+                        selected = session.id in ui.selectedIds,
+                        onToggleSelect = { onToggleSelect(session.id) },
+                        onExport = onExport, onDelete = onDelete
+                    )
                     Spacer(Modifier.height(Spacing.md))
                 }
             }
@@ -473,6 +519,8 @@ private fun RecordingPanel(ui: MappingUiState, onStop: () -> Unit) {
 private fun SessionRow(
     session: MappingSessionData,
     busy: Boolean,
+    selected: Boolean,
+    onToggleSelect: () -> Unit,
     onExport: (MappingSessionData, MappingExportFormat) -> Unit,
     onDelete: (MappingSessionData) -> Unit
 ) {
@@ -480,22 +528,43 @@ private fun SessionRow(
     else session.missingEpochs.toDouble() / (session.fixCount + session.missingEpochs)
     val closed = session.endTime != null || busy
     PaddockCard {
-        Text(
-            session.name,
-            style = TrackProType.titleMedium,
-            color = TrackProTheme.colors.marking,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            stringResource(
-                R.string.mapping_row_detail,
-                session.fixCount.toString(),
-                String.format(Locale.US, "%.1f%%", lossShare * 100)
-            ) + if (session.endTime == null && !busy) " · " + stringResource(R.string.mapping_unclosed) else "",
-            style = TrackProType.label,
-            color = if (closed) TrackProTheme.colors.markingDim else TrackProTheme.colors.deltaBad
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    session.name,
+                    style = TrackProType.titleMedium,
+                    color = TrackProTheme.colors.marking,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    stringResource(
+                        R.string.mapping_row_detail,
+                        session.fixCount.toString(),
+                        String.format(Locale.US, "%.1f%%", lossShare * 100)
+                    ) + if (session.endTime == null && !busy) " \u00b7 " + stringResource(R.string.mapping_unclosed) else "",
+                    style = TrackProType.label,
+                    color = if (closed) TrackProTheme.colors.markingDim else TrackProTheme.colors.deltaBad
+                )
+            }
+            // A full-size target; the recording that is still running cannot be combined.
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .pressable(onClick = { if (!busy) onToggleSelect() }, scale = 0.9f),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (selected) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
+                    contentDescription = stringResource(R.string.mapping_select),
+                    tint = when {
+                        busy -> TrackProTheme.colors.bezel
+                        selected -> TrackProTheme.colors.accent
+                        else -> TrackProTheme.colors.markingDim
+                    }
+                )
+            }
+        }
         Spacer(Modifier.height(Spacing.md))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             DashAction(
@@ -539,6 +608,41 @@ private fun SessionRow(
                 modifier = Modifier.weight(1f)
             )
         }
+    }
+}
+
+@Composable
+private fun CombineBar(count: Int, onExport: (MappingExportFormat) -> Unit, onClear: () -> Unit) {
+    PaddockCard {
+        Text(
+            stringResource(R.string.mapping_selected_count, count),
+            style = TrackProType.titleMedium,
+            color = TrackProTheme.colors.marking
+        )
+        Spacer(Modifier.height(Spacing.md))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            DashAction(
+                label = stringResource(R.string.mapping_export_map_csv),
+                onClick = { onExport(MappingExportFormat.MAP_CSV) },
+                compact = true,
+                primary = true,
+                modifier = Modifier.weight(1f)
+            )
+            DashAction(
+                label = stringResource(R.string.mapping_export_map_geojson),
+                onClick = { onExport(MappingExportFormat.MAP_GEOJSON) },
+                compact = true,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(Spacing.md))
+        DashAction(
+            label = stringResource(R.string.mapping_selection_clear),
+            onClick = onClear,
+            compact = true,
+            accent = TrackProTheme.colors.markingDim,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
