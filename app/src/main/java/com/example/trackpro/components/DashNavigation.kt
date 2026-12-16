@@ -1,10 +1,9 @@
 package com.example.trackpro.components
 
-import androidx.compose.ui.res.stringResource
-import com.example.trackpro.components.pluralResource
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -31,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.trackpro.extrasForUI.TrackProTheme
 import com.example.trackpro.theme.Spacing
+import com.example.trackpro.theme.TabTreatment
+import com.example.trackpro.theme.ThemeWorld
 import com.example.trackpro.theme.TrackProShapes
 import com.example.trackpro.theme.TrackProType
 import com.example.trackpro.theme.accentSoft
@@ -42,15 +48,14 @@ import com.example.trackpro.theme.panel
 /** One destination on the [DashTabBar]. */
 data class DashTab(val route: String, @androidx.annotation.StringRes val label: Int, val icon: ImageVector)
 
-/** Height of the floating bar itself, excluding its margin and the system inset. */
+/** Height of the bar itself, excluding its margin and the system inset. */
 val DashTabBarHeight = 68.dp
 
 /**
- * The tabs, as a floating rounded bar in the thumb zone.
- *
- * The selected tab lights up in orange with a soft orange pill behind its icon; the rest stay
- * quiet. Hidden on the two HUDs: nothing on a driving surface may be one mis-tap from
- * leaving it.
+ * The tabs, in the thumb zone, docked full width in every world and drawn the world's way: a bar
+ * across the selected tab's top edge (racing, dyno), an ink rule with the selected label
+ * underlined in the world's pen (timing sheet, manual), or a pill behind the icon (the usual).
+ * Hidden on the two HUDs: nothing on a driving surface may be one mis-tap from leaving it.
  */
 @Composable
 fun DashTabBar(
@@ -59,47 +64,63 @@ fun DashTabBar(
     onSelect: (DashTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(TrackProTheme.colors.panel)
-            .navigationBarsPadding()
-            .padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.xs, bottom = Spacing.md)
-    ) {
-        Row(
-            modifier = Modifier
+    val colors = TrackProTheme.colors
+    when (TrackProTheme.style.tabBar) {
+        TabTreatment.DOCKED_PILL -> Row(
+            modifier = modifier
                 .fillMaxWidth()
-                .height(DashTabBarHeight)
-                .paddockCard(shape = TrackProShapes.card, elevation = 16.dp)
+                .background(colors.bgCard)
+                .drawBehind { drawRect(colors.sectorLine, size = Size(size.width, 1.dp.toPx())) }
+                .navigationBarsPadding()
+                .height(DashTabBarHeight + 8.dp)
                 .padding(horizontal = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             tabs.forEach { tab ->
-                DashTabCell(
-                    tab = tab,
-                    isSelected = tab.route == selectedRoute,
-                    onClick = { onSelect(tab) },
-                    modifier = Modifier.weight(1f)
-                )
+                PillTabCell(tab, tab.route == selectedRoute, { onSelect(tab) }, Modifier.weight(1f))
+            }
+        }
+
+        TabTreatment.DOCKED_STRIPE -> Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(colors.bgCard)
+                .drawBehind { drawRect(colors.sectorLine, size = Size(size.width, 1.dp.toPx())) }
+                .navigationBarsPadding()
+                .height(DashTabBarHeight - 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { tab ->
+                DockedTabCell(tab, tab.route == selectedRoute, underline = false, onClick = { onSelect(tab) }, modifier = Modifier.weight(1f))
+            }
+        }
+
+        TabTreatment.DOCKED_UNDERLINE -> Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(colors.bgDeep)
+                .drawBehind { drawRect(colors.textPrimary, size = Size(size.width, 2.dp.toPx())) }
+                .navigationBarsPadding()
+                .height(DashTabBarHeight - 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { tab ->
+                DockedTabCell(tab, tab.route == selectedRoute, underline = true, onClick = { onSelect(tab) }, modifier = Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun DashTabCell(
-    tab: DashTab,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun PillTabCell(tab: DashTab, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = TrackProTheme.colors
     val ink by animateColorAsState(
-        if (isSelected) TrackProTheme.colors.accent else TrackProTheme.colors.markingDim,
+        if (isSelected) colors.accent else colors.markingDim,
         animationSpec = tween(160),
         label = "tabInk"
     )
     val pill by animateColorAsState(
-        if (isSelected) TrackProTheme.colors.accentSoft else TrackProTheme.colors.accentSoft.copy(alpha = 0f),
+        if (isSelected) colors.accentSoft else colors.accentSoft.copy(alpha = 0f),
         animationSpec = tween(160),
         label = "tabPill"
     )
@@ -124,18 +145,75 @@ private fun DashTabCell(
         Text(
             stringResource(tab.label),
             style = TrackProType.label.copy(fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal),
-            color = if (isSelected) TrackProTheme.colors.marking else TrackProTheme.colors.markingDim,
+            color = if (isSelected) colors.marking else colors.markingDim,
             maxLines = 1
         )
     }
+}
+
+@Composable
+private fun DockedTabCell(
+    tab: DashTab,
+    isSelected: Boolean,
+    underline: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = TrackProTheme.colors
+    val markColor = if (underline) colors.signature else colors.accent
+    val iconInk = when {
+        !isSelected -> colors.textMuted
+        underline -> colors.textPrimary
+        else -> colors.accentOnCard()
+    }
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .pressable(onClick = onClick, haptic = if (isSelected) null else Haptic.Selection, role = Role.Tab, scale = 0.94f)
+            .semantics { selected = isSelected }
+            .then(
+                if (isSelected && !underline) Modifier.drawBehind {
+                    val bar = 3.dp.toPx()
+                    val inset = size.width * 0.18f
+                    drawRect(markColor, topLeft = Offset(inset, 0f), size = Size(size.width - inset * 2, bar))
+                } else Modifier
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(tab.icon, contentDescription = null, tint = iconInk, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(
+            stringResource(tab.label),
+            style = TrackProType.label.copy(fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium),
+            color = if (isSelected) colors.textPrimary else colors.textMuted,
+            maxLines = 1,
+            modifier = if (isSelected && underline) Modifier.drawBehind {
+                val line = 3.dp.toPx()
+                drawRect(markColor, topLeft = Offset(0f, size.height + 1.dp.toPx()), size = Size(size.width, line))
+            } else Modifier
+        )
+    }
+}
+
+/**
+ * The accent where it sits on a container rather than filling a control. Light worlds whose accent
+ * is a pale fill (Belgian yellow on a dark card is fine; a silver chrome is not an accent) keep it;
+ * this only guards the case where the accent would vanish against the card.
+ */
+@Composable
+fun com.example.trackpro.theme.TrackProColorScheme.accentOnCard(): Color {
+    val world = TrackProTheme.style.world
+    return if (world == ThemeWorld.SHEET || world == ThemeWorld.MANUAL) textPrimary else accent
 }
 
 /** Height of a [SectionSwitch] including its margin. */
 val SectionSwitchHeight = 64.dp
 
 /**
- * Splits one tab into sections - Track | Drag, Cars | Tracks - as a segmented control: a
- * rounded track with the selected segment raised on it.
+ * Splits one tab into sections - Track | Drag, Cars | Tracks - as a segmented control. The
+ * selected segment is raised (racing, the usual), boxed in the action ink (dyno), filled with ink
+ * like a stamped tab (manual), or underlined in pen (timing sheet).
  */
 @Composable
 fun <T> SectionSwitch(
@@ -144,26 +222,45 @@ fun <T> SectionSwitch(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = TrackProTheme.colors
+    val world = TrackProTheme.style.world
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(TrackProTheme.colors.panel)
+            .background(colors.panel)
             .padding(horizontal = Spacing.gutter, vertical = Spacing.sm)
     ) {
+        val track = when (world) {
+            ThemeWorld.SHEET -> Modifier.drawBehind {
+                drawRect(colors.sectorLine, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx()))
+            }
+            ThemeWorld.MANUAL -> Modifier.border(2.dp, colors.textPrimary, TrackProShapes.control)
+            ThemeWorld.DYNO -> Modifier.clip(TrackProShapes.control).background(colors.bgCard).border(1.dp, colors.gridMajor, TrackProShapes.control)
+            else -> Modifier.paddockCard(shape = TrackProShapes.control, elevation = 0.dp)
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .paddockCard(shape = TrackProShapes.control, elevation = 0.dp)
-                .padding(4.dp)
+                .then(track)
+                .padding(if (world == ThemeWorld.SHEET || world == ThemeWorld.MANUAL) 0.dp else 4.dp)
         ) {
             options.forEach { (value, label) ->
                 val isSelected = value == selected
-                val bg by animateColorAsState(
-                    if (isSelected) TrackProTheme.colors.fieldLive else TrackProTheme.colors.fieldLive.copy(alpha = 0f),
-                    animationSpec = tween(160),
-                    label = "segment"
-                )
+                val fill = when {
+                    !isSelected -> Color.Transparent
+                    world == ThemeWorld.MANUAL -> colors.textPrimary
+                    world == ThemeWorld.SHEET -> Color.Transparent
+                    world == ThemeWorld.DYNO -> colors.accent.copy(alpha = 0.10f)
+                    else -> colors.fieldLive
+                }
+                val bg by animateColorAsState(fill, animationSpec = tween(160), label = "segment")
+                val ink = when {
+                    isSelected && world == ThemeWorld.MANUAL -> colors.bgDeep
+                    isSelected && world == ThemeWorld.DYNO -> colors.accent
+                    isSelected -> colors.marking
+                    else -> colors.markingDim
+                }
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -180,9 +277,12 @@ fun <T> SectionSwitch(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = label,
+                        text = worldCaps(label),
                         style = TrackProType.titleMedium,
-                        color = if (isSelected) TrackProTheme.colors.marking else TrackProTheme.colors.markingDim
+                        color = ink,
+                        modifier = if (isSelected && world == ThemeWorld.SHEET) Modifier.drawBehind {
+                            drawRect(colors.signature, topLeft = Offset(0f, size.height + 2.dp.toPx()), size = Size(size.width, 3.dp.toPx()))
+                        } else Modifier
                     )
                 }
             }

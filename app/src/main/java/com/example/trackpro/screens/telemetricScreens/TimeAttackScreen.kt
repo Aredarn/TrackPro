@@ -1,5 +1,7 @@
 package com.example.trackpro.screens.telemetricScreens
 
+import com.example.trackpro.screens.trackProSwitchColors
+import com.example.trackpro.components.StatusPill
 import com.example.trackpro.R
 import androidx.compose.ui.res.stringResource
 import android.content.Context
@@ -443,6 +445,7 @@ fun TimeAttackPortraitLayout(
             accent = modeColor,
             trailing = { HudTrailing(isConnected, mapVisible, onToggleMap) }
         )
+        Spacer(Modifier.height(Spacing.md))
 
         // -- Delta: the largest thing on the screen --------
         Column(
@@ -500,7 +503,8 @@ fun TimeAttackPortraitLayout(
             Instrument(
                 label = stringResource(R.string.lap_badge_best),
                 value = bestTime,
-                valueColor = TrackProTheme.colors.accent,
+                // Ink, not the action colour: a best lap is a reading, not a control.
+                valueColor = if (bestTime.contains("--")) TrackProTheme.colors.textMuted else TrackProTheme.colors.textPrimary,
                 valueSize = 24.sp,
                 modifier = Modifier.weight(1f)
             )
@@ -629,6 +633,7 @@ fun TimeAttackLandscapeLayout(
                 accent = modeColor,
                 trailing = { HudTrailing(isConnected, mapVisible, onToggleMap) }
             )
+            Spacer(Modifier.height(Spacing.md))
 
             Column(
                 modifier = Modifier
@@ -685,7 +690,7 @@ fun TimeAttackLandscapeLayout(
                 Instrument(
                     label = stringResource(R.string.lap_badge_best),
                     value = bestTime,
-                    valueColor = TrackProTheme.colors.accent,
+                    valueColor = if (bestTime.contains("--")) TrackProTheme.colors.textMuted else TrackProTheme.colors.textPrimary,
                     valueSize = 22.sp,
                     modifier = Modifier.weight(1f)
                 )
@@ -762,19 +767,10 @@ private fun HudTrailing(
 ) {
     val haptics = rememberHaptics()
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val tone = if (isConnected) TrackProTheme.colors.deltaGood else TrackProTheme.colors.danger
-        Text(
+        // Fault Is Never Dimmer: NO SIGNAL invalidates every number on this panel.
+        StatusPill(
             text = if (isConnected) stringResource(R.string.hud_live) else stringResource(R.string.drive_no_signal),
-            style = TrackProType.label.copy(fontWeight = FontWeight.SemiBold),
-            modifier = Modifier
-                .clip(TrackProShapes.pill)
-                .background(tone.copy(alpha = 0.14f))
-                .padding(horizontal = Spacing.sm, vertical = 4.dp),
-            // Fault Is Never Dimmer. NO SIGNAL invalidates every number on this panel, so
-            // it cannot be the faintest thing on it - it was textFaint at 3.35:1 against
-            // LIVE at 9.82:1, three times less visible than the healthy state, in sunlight.
-            color = if (isConnected) TrackProTheme.colors.deltaGood
-            else TrackProTheme.colors.danger
+            healthy = isConnected
         )
         Spacer(Modifier.width(Spacing.md))
         Text(
@@ -791,14 +787,7 @@ private fun HudTrailing(
                 haptics.perform(Haptic.Selection)
                 onToggleMap(it)
             },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = TrackProTheme.colors.onAccent,
-                checkedTrackColor = TrackProTheme.colors.accent,
-                checkedBorderColor = TrackProTheme.colors.accent,
-                uncheckedThumbColor = TrackProTheme.colors.textMuted,
-                uncheckedTrackColor = TrackProTheme.colors.bgElevated,
-                uncheckedBorderColor = TrackProTheme.colors.sectorLine
-            )
+            colors = trackProSwitchColors()
         )
     }
 }
@@ -1268,9 +1257,10 @@ fun MapLibreTrackView(
                 mv.onCreate(null)
                 mv.getMapAsync { map ->
                     mapReady.value = map
-                    map.setStyle("https://tiles.openfreemap.org/styles/dark") { style ->
+                    map.setStyle(DataVizColors.mapStyleUrl) { style ->
                         // Disable gestures so the user doesn't accidentally move away from the track
                         map.uiSettings.setAllGesturesEnabled(false)
+                        map.uiSettings.setAttributionTintColor(DataVizColors.attributionTint)
 
                         if (gpsPoints.isNotEmpty()) {
                             drawTrackOnStyle(style, gpsPoints,linesToShow)

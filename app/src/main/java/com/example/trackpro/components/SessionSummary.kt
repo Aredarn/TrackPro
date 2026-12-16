@@ -208,6 +208,7 @@ private fun PersonalBestCelebration(moment: PersonalBestMoment) {
         label = "trophyFade"
     )
     val glow = TrackProTheme.colors.accentGlow
+    val raised = TrackProTheme.style.container == com.example.trackpro.theme.ContainerTreatment.RAISED
 
     PaddockCard {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -215,7 +216,7 @@ private fun PersonalBestCelebration(moment: PersonalBestMoment) {
             Box(
                 modifier = Modifier
                     .graphicsLayer { scaleX = scale; scaleY = scale; alpha = fade }
-                    .shadow(28.dp, CircleShape, clip = false, ambientColor = glow, spotColor = glow)
+                    .shadow(if (raised) 28.dp else 0.dp, CircleShape, clip = false, ambientColor = glow, spotColor = glow)
                     .size(88.dp)
                     .clip(CircleShape)
                     .background(TrackProTheme.colors.accent),

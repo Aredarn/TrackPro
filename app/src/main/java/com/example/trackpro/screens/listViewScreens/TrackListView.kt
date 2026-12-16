@@ -116,7 +116,6 @@ fun TrackListScreen(
             ) {
                 DashAction(
                     label = stringResource(R.string.tracks_build),
-                    detail = stringResource(R.string.tracks_build_hint),
                     onClick = onBuildTrack,
                     icon = Icons.Default.AddLocationAlt
                 )

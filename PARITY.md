@@ -50,7 +50,9 @@ A branch name means it is not merged yet.
 | Full session backup | `feature/full-backup` | no | Needs `/me/backup` on TrackBoard |
 | Settings backup | `feature/full-backup` | no | |
 | Settings: units, language, sunlight, delta reference | yes | yes | |
-| Settings: theme, GPS rate | yes | no | |
+| Settings: GPS rate | yes | no | |
+| Themes: five automotive worlds (racing colours, timing sheet, dyno sheet, workshop manual, the usual), 23 variants, picker in Settings › Theme, sunlight on top of any | `feature/automotive-themes` | `feature/automotive-themes` | Palettes come from `shared/themes/themes.json`, generated with the Kotlin table by `shared/themes/palettes.py`; `ThemePaletteTest` and the web's `themes.test.ts` check both copies and every contrast pair. Fonts (Archivo, Courier Prime, OFL) are bundled on both |
+| Fewer helper sub-texts; explanations in hint boxes (info button, closable tips) | `feature/automotive-themes` | `feature/automotive-themes` | Same strings on both (`*_hint` keys) |
 | Car predictions: drag times, lap time per track, learned from the car's own sessions | `feature/ai-assists` | no | Pure model in `ai/CarPerformanceModel.kt`; port to the web when it merges (see "On purpose") |
 | Live driving coach: brake calls, line tips, coach map | `feature/ai-assists` | no | Follows the car's best stored lap on the track; voice is off until chosen. Pure logic in `ai/coach/LiveCoach.kt` |
 | Track mapping logger: M10Q at 25 Hz through the ESP32; centreline, height, bends and width for Assetto Corsa maps | `feature/track-mapping-logger` | no | Android only, on purpose (see below). Needs the `TrackPro_ESP` firmware on `feature/map-mode`. Not yet run on a real UBX recording or a real ESP32 |

@@ -1,5 +1,7 @@
 package com.example.trackpro.screens.garage
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.example.trackpro.components.pluralResource
 import androidx.compose.ui.res.stringResource
 import com.example.trackpro.R
@@ -283,6 +285,7 @@ private fun CarCard(
     onOpen: () -> Unit,
     onLongPress: () -> Unit,
 ) {
+    val statusDescription = stringResource(status.label)
     PaddockCard(onClick = onOpen, onLongClick = onLongPress, padding = Spacing.md) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PhotoFrame(
@@ -314,28 +317,29 @@ private fun CarCard(
                         )
                     }
                 }
-                Text(
-                    text = listOfNotNull(
-                        vehicle.year.takeIf { it > 0 }?.toString(),
-                        vehicle.horsepower.takeIf { it > 0 }?.let { "$it hp" },
-                        vehicle.drivetrain.takeIf { it.isNotBlank() }?.uppercase(),
-                    ).joinToString(" · "),
-                    style = TrackProType.label,
-                    color = TrackProTheme.colors.markingDim,
-                    maxLines = 1
-                )
-                Spacer(Modifier.height(Spacing.sm))
+                Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The backup state shows only when it says something; a car simply kept on
+                    // this phone needs no caption. A failed backup is a fault and never dimmer.
                     statusLamp(status)?.let { lamp ->
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(lamp))
+                        Box(
+                            Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(lamp)
+                                .semantics { contentDescription = statusDescription }
+                        )
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(
-                        text = "${stringResource(status.label)} · ${pluralResource(R.plurals.count_sessions, sessions)}",
+                        text = listOfNotNull(
+                            vehicle.year.takeIf { it > 0 }?.toString(),
+                            vehicle.horsepower.takeIf { it > 0 }?.let { "$it hp" },
+                            vehicle.drivetrain.takeIf { it.isNotBlank() }?.uppercase(),
+                            pluralResource(R.plurals.count_sessions, sessions),
+                        ).joinToString(" · "),
                         style = TrackProType.label,
-                        // A failed backup is a fault; never drawn dimmer than a healthy one.
-                        color = if (status == VehicleSyncStatus.Failed) TrackProTheme.colors.danger
-                        else TrackProTheme.colors.markingDim,
+                        color = if (status == VehicleSyncStatus.Failed) TrackProTheme.colors.danger else TrackProTheme.colors.markingDim,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

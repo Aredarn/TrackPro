@@ -1,5 +1,8 @@
 package com.example.trackpro.screens.profile
 
+import com.example.trackpro.components.ScreenTip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.example.trackpro.components.pluralResource
 import com.example.trackpro.R
 import androidx.compose.ui.res.stringResource
@@ -232,14 +235,13 @@ private fun DriverCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 val since = memberSince?.let { runCatching { OffsetDateTime.parse(it).year }.getOrNull() }
-                Text(
-                    text = when {
-                        !signedIn -> stringResource(R.string.profile_racing_on_phone)
-                        else -> listOfNotNull(country?.let { localizedCountry(it) }, since?.let { stringResource(R.string.profile_driver_since, it) }).joinToString(" · ").ifEmpty { stringResource(R.string.profile_trackboard_driver) }
-                    },
-                    style = TrackProType.label,
-                    color = TrackProTheme.colors.markingDim
-                )
+                if (signedIn) {
+                    Text(
+                        text = listOfNotNull(country?.let { localizedCountry(it) }, since?.let { stringResource(R.string.profile_driver_since, it) }).joinToString(" · ").ifEmpty { stringResource(R.string.profile_trackboard_driver) },
+                        style = TrackProType.label,
+                        color = TrackProTheme.colors.markingDim
+                    )
+                }
             }
             if (signedIn) {
                 IconCircle(Icons.Default.Edit, size = 36.dp)
@@ -251,11 +253,7 @@ private fun DriverCard(
         }
         if (!signedIn) {
             Spacer(Modifier.height(Spacing.lg))
-            Text(
-                stringResource(R.string.profile_sign_in_hint),
-                style = TrackProType.label,
-                color = TrackProTheme.colors.markingDim
-            )
+            ScreenTip(id = "profile-sign-in", text = stringResource(R.string.profile_sign_in_hint))
             Spacer(Modifier.height(Spacing.md))
             PrimaryButton(text = stringResource(R.string.common_sign_in), onClick = onSignIn, modifier = Modifier.fillMaxWidth())
         }
@@ -713,10 +711,14 @@ internal fun LinkRow(icon: ImageVector, label: String, detail: String, danger: B
     ) {
         IconCircle(icon, tint = tone, size = 40.dp)
         Spacer(Modifier.width(Spacing.lg))
-        Column(Modifier.weight(1f)) {
-            Text(label, style = TrackProType.titleMedium, color = if (danger) TrackProTheme.colors.danger else TrackProTheme.colors.marking)
-            Text(detail, style = TrackProType.label, color = TrackProTheme.colors.markingDim)
-        }
+        Text(
+            label,
+            style = TrackProType.titleMedium,
+            color = if (danger) TrackProTheme.colors.danger else TrackProTheme.colors.marking,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { contentDescription = "$label. $detail" }
+        )
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = TrackProTheme.colors.markingDim)
     }
 }

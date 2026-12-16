@@ -72,17 +72,10 @@ fun CarPredictions(vehicle: VehicleInformationData) {
         .mapNotNull { id -> current.predictLap(id)?.let { Triple(id, trackNames[id].orEmpty(), it) } }
         .sortedBy { it.second.lowercase() }
 
-    SectionTitle(stringResource(R.string.car_predictions))
+    SectionTitle(stringResource(R.string.car_predictions), hint = stringResource(R.string.car_predictions_hint))
     Column(Modifier.padding(horizontal = Spacing.gutter)) {
         PaddockCard(padding = 0.dp) {
-            Text(
-                stringResource(R.string.car_predictions_hint),
-                style = TrackProType.label,
-                color = TrackProTheme.colors.markingDim,
-                modifier = Modifier.fillMaxWidth().padding(Spacing.lg),
-            )
             if (drag.isEmpty() && laps.isEmpty()) {
-                Bezel(Modifier.padding(horizontal = Spacing.lg))
                 Text(
                     stringResource(R.string.pred_unavailable),
                     style = TrackProType.body,
@@ -90,8 +83,8 @@ fun CarPredictions(vehicle: VehicleInformationData) {
                     modifier = Modifier.fillMaxWidth().padding(Spacing.lg),
                 )
             }
-            drag.forEach { (label, prediction) ->
-                Bezel(Modifier.padding(horizontal = Spacing.lg))
+            drag.forEachIndexed { i, (label, prediction) ->
+                if (i > 0) Bezel(Modifier.padding(horizontal = Spacing.lg))
                 PredictionRow(
                     title = stringResource(label),
                     value = stringResource(R.string.pred_value, seconds(prediction.seconds)),

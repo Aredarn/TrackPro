@@ -46,8 +46,8 @@ fun EmptyState(
             Spacer(Modifier.height(Spacing.lg))
             Text(text = message, style = TrackProType.titleLarge, color = TrackProTheme.colors.marking, textAlign = TextAlign.Center)
             if (hint != null) {
-                Spacer(Modifier.height(Spacing.sm))
-                Text(text = hint, style = TrackProType.body, color = TrackProTheme.colors.markingDim, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(Spacing.md))
+                HintBox(text = hint)
             }
             if (actionLabel != null && onAction != null) {
                 Spacer(Modifier.height(Spacing.xl))

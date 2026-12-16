@@ -97,13 +97,6 @@ fun TrackVehicleSelectorScreen(
         )
 
         DashGroup(stringResource(R.string.mode_track)) {
-            Text(
-                text = selectedTrackName.ifEmpty { stringResource(R.string.setup_not_selected) },
-                style = TrackProType.titleLarge,
-                color = if (trackSet) TrackProTheme.colors.marking
-                else TrackProTheme.colors.markingDim
-            )
-            Spacer(Modifier.height(Spacing.sm))
             TrackDropdownMenu(
                 label = stringResource(R.string.setup_choose_track),
                 tracks = tracks,
@@ -117,13 +110,6 @@ fun TrackVehicleSelectorScreen(
         }
 
         DashGroup(stringResource(R.string.car_title)) {
-            Text(
-                text = selectedVehicleName.ifEmpty { stringResource(R.string.setup_not_selected) },
-                style = TrackProType.titleLarge,
-                color = if (vehicleSet) TrackProTheme.colors.marking
-                else TrackProTheme.colors.markingDim
-            )
-            Spacer(Modifier.height(Spacing.sm))
             if (vehicles.isNotEmpty()) {
                 DropdownMenuFieldMulti(
                     stringResource(R.string.setup_choose_car),
@@ -158,8 +144,6 @@ fun TrackVehicleSelectorScreen(
             Spacer(Modifier.height(Spacing.md))
             DashAction(
                 label = stringResource(R.string.setup_start),
-                detail = if (canStart) stringResource(R.string.setup_start_ready)
-                else if (!trackSet) stringResource(R.string.setup_pick_track) else stringResource(R.string.setup_pick_car),
                 enabled = canStart,
                 primary = true,
                 icon = Icons.Filled.Flag,

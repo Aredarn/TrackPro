@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.ZeroCornerSize
+import com.example.trackpro.theme.TrackProShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -184,7 +186,7 @@ fun DraggableSheet(
                 .fillMaxWidth()
                 .background(
                     TrackProTheme.colors.bgCard,
-                    RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                    TrackProShapes.sheet.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize)
                 )
         ) {
             // The handle is the drag affordance, so it's also the drag *target* - a
