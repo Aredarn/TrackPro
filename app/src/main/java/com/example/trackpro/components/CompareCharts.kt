@@ -18,6 +18,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.ReadOnlyComposable
 import com.example.trackpro.extrasForUI.TrackProTheme
 import com.example.trackpro.theme.TrackProType
 import kotlin.math.ceil
@@ -27,13 +28,34 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
-/** The colours the compared cars keep through every table and chart; the first is the reference. */
-val CompareColors = listOf(
-    Color(0xFFFF6B1A),
-    Color(0xFF5AB8FF),
-    Color(0xFF3DDC84),
-    Color(0xFFFFB020)
-)
+/**
+ * The colours the compared cars keep through every table and chart; the first is the reference.
+ * Taken from the active world's traces first, then its other inks, skipping any two that would be
+ * hard to tell apart.
+ */
+val CompareColors: List<Color>
+    @Composable
+    @ReadOnlyComposable
+    get() {
+        val c = TrackProTheme.colors
+        return distinctSeries(listOf(c.seriesPrimary, c.seriesCompare, c.accent, c.signature, c.deltaGood, c.deltaBad, c.textPrimary, c.textMuted))
+    }
+
+private fun distinctSeries(candidates: List<Color>, count: Int = 4): List<Color> {
+    val picked = mutableListOf<Color>()
+    for (color in candidates) {
+        val far = picked.all { p ->
+            val dr = (p.red - color.red) * 255f
+            val dg = (p.green - color.green) * 255f
+            val db = (p.blue - color.blue) * 255f
+            dr * dr + dg * dg + db * db > 70f * 70f
+        }
+        if (far) picked += color
+        if (picked.size == count) break
+    }
+    while (picked.size < count) picked += candidates[picked.size % candidates.size]
+    return picked
+}
 
 class ChartSeries(val color: Color, val xs: FloatArray, val ys: FloatArray)
 
@@ -52,7 +74,9 @@ fun LineChart(
     zeroLine: Boolean = false
 ) {
     val measurer = rememberTextMeasurer()
-    val grid = TrackProTheme.colors.sectorLine
+    val grid = if (TrackProTheme.style.plotGrid) TrackProTheme.colors.gridMajor else TrackProTheme.colors.sectorLine
+    val minorGrid = TrackProTheme.colors.gridMinor
+    val paper = TrackProTheme.style.plotGrid
     val faint = TrackProTheme.colors.textFaint
     val labelStyle = TrackProType.label.copy(fontSize = 10.sp, color = TrackProTheme.colors.textMuted)
 
@@ -81,6 +105,20 @@ fun LineChart(
         fun px(x: Float) = left + x / xMax * w
         fun py(y: Float) = top + h - (y - yMin) / (yMax - yMin) * h
 
+        if (paper) {
+            // Grid paper: five minor divisions per labelled step, both ways.
+            val minor = step / 5f
+            var my = yMin
+            while (my <= yMax + minor * 0.01f) {
+                val y = py(my)
+                drawLine(minorGrid, Offset(left, y), Offset(left + w, y), strokeWidth = 1f)
+                my += minor
+            }
+            for (i in 0..20) {
+                val x = left + w * i / 20f
+                drawLine(if (i % 5 == 0) grid else minorGrid, Offset(x, top), Offset(x, top + h), strokeWidth = 1f)
+            }
+        }
         var gy = yMin
         while (gy <= yMax + step * 0.01f) {
             val y = py(gy)

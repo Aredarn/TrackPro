@@ -1,5 +1,7 @@
 package com.example.trackpro.components
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,10 +30,14 @@ fun CompareEntryCard(title: String, hint: String, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             IconCircle(icon = Icons.Outlined.BarChart, size = 44.dp)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, style = TrackProType.titleMedium, color = TrackProTheme.colors.textPrimary)
-                Text(text = hint, style = TrackProType.label, color = TrackProTheme.colors.textMuted)
-            }
+            Text(
+                text = title,
+                style = TrackProType.titleMedium,
+                color = TrackProTheme.colors.textPrimary,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { contentDescription = "$title. $hint" }
+            )
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,

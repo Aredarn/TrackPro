@@ -90,7 +90,10 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         // Cases the web app runs too; see PARITY.md.
-        unitTests.all { it.systemProperty("trackpro.fixtures", rootProject.file("shared/fixtures").absolutePath) }
+        unitTests.all {
+            it.systemProperty("trackpro.fixtures", rootProject.file("shared/fixtures").absolutePath)
+            it.systemProperty("trackpro.themes", rootProject.file("shared/themes").absolutePath)
+        }
     }
 
 }

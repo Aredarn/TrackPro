@@ -1,6 +1,8 @@
 package com.example.trackpro
 
 import com.example.trackpro.extrasForUI.TrackProTheme
+import com.example.trackpro.screens.settings.ThemeScreen
+import com.example.trackpro.theme.ThemeId
 import com.example.trackpro.components.Bezel
 import com.example.trackpro.components.DashAction
 import com.example.trackpro.components.Instrument
@@ -315,7 +317,17 @@ class TrackProApp : Application() {
         useDarkTheme.value = enabled
     }
 
-    // Paddock night's high-contrast variant, for a phone on a mount in direct sun.
+    // The active theme: one of five worlds and its variant, stored as "world/variant". An
+    // unknown or missing value (a fresh install, or a variant that no longer exists) falls back
+    // to the default racing colours.
+    val themeId by lazy { MutableStateFlow(ThemeId.parse(themePrefs.getString("theme", null)) ?: ThemeId.Default) }
+
+    fun setTheme(id: ThemeId) {
+        themePrefs.edit().putString("theme", id.key).apply()
+        themeId.value = id
+    }
+
+    // The active theme pushed for direct sun, whichever world it is.
     // A separate key: the old dark/light value meant something else and is not carried over.
     val useSunlightContrast by lazy { MutableStateFlow(themePrefs.getBoolean("sunlight_contrast", false)) }
 
@@ -498,7 +510,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val sunlight by (application as TrackProApp).useSunlightContrast.collectAsState()
-            TrackProTheme(sunlight = sunlight) {
+            val themeId by (application as TrackProApp).themeId.collectAsState()
+            TrackProTheme(theme = themeId, sunlight = sunlight) {
                 val navController = rememberNavController()
                 val backStack by navController.currentBackStackEntryAsState()
                 val currentRoute = backStack?.destination?.route
@@ -664,8 +677,12 @@ class MainActivity : ComponentActivity() {
                     composable(route = "settings") {
                         SettingsScreen(
                             onBack = { navController.popBackStack() },
-                            onRequestBluetoothPermission = { requestBluetoothPermissionIfNeeded() }
+                            onRequestBluetoothPermission = { requestBluetoothPermissionIfNeeded() },
+                            onOpenTheme = { navController.navigate("settings/theme") }
                         )
+                    }
+                    composable("settings/theme") {
+                        ThemeScreen(onBack = { navController.popBackStack() })
                     }
                     composable("lap_detail/{sessionId}/{lapId}") { backStackEntry ->
                         LapDetailScreen(

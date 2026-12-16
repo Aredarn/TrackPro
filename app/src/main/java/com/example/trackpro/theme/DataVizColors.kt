@@ -1,66 +1,111 @@
 package com.example.trackpro.theme
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+
 /**
- * Fixed hex colours for MapLibre / MPAndroidChart / Canvas draw calls, which run outside any
- * `@Composable` and cannot read `TrackProTheme.colors`. Each value is a Paddock night token
- * or a timing convention, named in its comment; change both together.
+ * Hex colours for MapLibre, chart and Canvas draw calls, which run outside composition and take
+ * strings. Derived from the active palette, so maps and charts follow the theme: read it once in
+ * the composable (`val viz = TrackProTheme.viz`) and hand the values to the draw callbacks.
  *
- * The speed heatmap lives in `SpeedColorUtils` and runs green to red by convention.
+ * Start, finish and the gauge keep the timing convention in every world: green start, red finish,
+ * green-amber-red sweep. The speed heatmap lives in `SpeedColorUtils` and runs green to red.
  */
-object DataVizColors {
-
+data class VizColors(
     // ── Map ────────────────────────────────────────────────
-    /** The track itself. (`textPrimary`) */
-    const val trackLine = "#F4F5F7"
-
-    /** Track edges. (`sectorLine`, lifted off the tile) */
-    const val boundaryLine = "#3A3F4A"
-
-    /** Sector gates. (`accent`) */
-    const val sectorMarker = "#FF6B1A"
-
-    /** Start. (`deltaGood`) */
-    const val startMarker = "#3DDC84"
-
-    /** Finish. (`danger`) */
-    const val endMarker = "#FF4D4F"
-
-    /** Ring behind markers so they read on any tile. (`bgDeep`) */
-    const val darkOutline = "#0F1115"
+    /** The track itself. */
+    val trackLine: String,
+    /** Track edges. */
+    val boundaryLine: String,
+    /** Sector gates. */
+    val sectorMarker: String,
+    /** Start. */
+    val startMarker: String,
+    /** Finish. */
+    val endMarker: String,
+    /** Ring behind markers so they read on any tile. */
+    val darkOutline: String,
+    /** The base map style for this ground. */
+    val mapStyleUrl: String,
+    /** The map's attribution button, in the world's quiet ink rather than MapLibre's blue. */
+    val attributionTint: String,
 
     // ── Two overlaid laps ──────────────────────────────────
-    /** The lap under inspection. (`accent`) */
-    const val seriesPrimary = "#FF6B1A"
-
-    /** The lap it is compared with: a cool blue, clearly not the accent and not a fault. */
-    const val seriesCompare = "#5AB8FF"
+    val seriesPrimary: String,
+    val seriesCompare: String,
 
     // ── Chart canvas ───────────────────────────────────────
-    /** (`bgCard`) */
-    const val chartBackground = "#1A1D23"
-
-    /** (`sectorLine`) */
-    const val chartGrid = "#2A2E36"
-
-    /** (`textFaint`) */
-    const val chartAxisText = "#868B95"
-
-    /** (`accent`) */
-    const val chartLine = "#FF6B1A"
+    val chartBackground: String,
+    val chartGrid: String,
+    val chartAxisText: String,
+    val chartLine: String,
 
     // ── Gauge sweep ────────────────────────────────────────
-    /** (`bgElevated`) */
-    const val gaugeTrack = "#252932"
+    val gaugeTrack: String,
+    val gaugeLow: String,
+    val gaugeMid: String,
+    val gaugeHigh: String,
+    val gaugeTick: String,
+)
 
-    /** (`deltaGood`) */
-    const val gaugeLow = "#3DDC84"
+private fun Color.hex(): String = String.format("#%06X", toArgb() and 0xFFFFFF)
 
-    /** (`deltaBad`) */
-    const val gaugeMid = "#FFB020"
+fun TrackProColorScheme.toViz(): VizColors = VizColors(
+    trackLine = mapTrack.hex(),
+    boundaryLine = mapBoundary.hex(),
+    sectorMarker = accent.hex(),
+    startMarker = (if (isLight) Color(0xFF1B7A3E) else Color(0xFF3DDC84)).hex(),
+    endMarker = (if (isLight) Color(0xFFB3141E) else Color(0xFFFF4D4F)).hex(),
+    darkOutline = mapMarkerOutline.hex(),
+    mapStyleUrl = mapStyle.url,
+    attributionTint = textFaint.hex(),
+    seriesPrimary = seriesPrimary.hex(),
+    seriesCompare = seriesCompare.hex(),
+    chartBackground = bgCard.hex(),
+    chartGrid = gridMajor.hex(),
+    chartAxisText = textFaint.hex(),
+    chartLine = seriesPrimary.hex(),
+    gaugeTrack = bgElevated.hex(),
+    gaugeLow = deltaGood.hex(),
+    gaugeMid = deltaBad.hex(),
+    gaugeHigh = danger.hex(),
+    gaugeTick = textFaint.hex(),
+)
 
-    /** (`danger`) */
-    const val gaugeHigh = "#FF4D4F"
+/**
+ * The active theme's [VizColors] for draw code that runs outside composition (MapLibre layer
+ * builders, MPAndroidChart styling). [TrackProTheme] keeps [current] in step with the theme, so
+ * every map and chart drawn after a switch takes the new world's inks.
+ */
+object DataVizColors {
+    @Volatile
+    var current: VizColors = paletteFor(ThemeId.Default).toViz()
+        internal set
 
-    /** (`textFaint`) */
-    const val gaugeTick = "#868B95"
+    /** The active world draws grid paper under its plots (the dyno sheet). */
+    @Volatile
+    var plotGrid: Boolean = false
+        internal set
+
+    val trackLine: String get() = current.trackLine
+    val boundaryLine: String get() = current.boundaryLine
+    val sectorMarker: String get() = current.sectorMarker
+    val startMarker: String get() = current.startMarker
+    val endMarker: String get() = current.endMarker
+    val darkOutline: String get() = current.darkOutline
+    val mapStyleUrl: String get() = current.mapStyleUrl
+    val attributionTint: Int get() = android.graphics.Color.parseColor(current.attributionTint)
+    /** True when traces are drawn over the pale positron tiles rather than the dark ones. */
+    val mapIsLight: Boolean get() = current.mapStyleUrl == MapStyle.POSITRON.url
+    val seriesPrimary: String get() = current.seriesPrimary
+    val seriesCompare: String get() = current.seriesCompare
+    val chartBackground: String get() = current.chartBackground
+    val chartGrid: String get() = current.chartGrid
+    val chartAxisText: String get() = current.chartAxisText
+    val chartLine: String get() = current.chartLine
+    val gaugeTrack: String get() = current.gaugeTrack
+    val gaugeLow: String get() = current.gaugeLow
+    val gaugeMid: String get() = current.gaugeMid
+    val gaugeHigh: String get() = current.gaugeHigh
+    val gaugeTick: String get() = current.gaugeTick
 }

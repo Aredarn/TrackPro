@@ -1,173 +1,1461 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-09-26T00:00:00Z",
+  "generatedAt": "2026-12-16T09:39:20Z",
   "title": "Design System: TrackPro",
   "extensions": {
     "colorMeta": {
-      "panel": { "role": "neutral", "displayName": "Panel (Unlit Ground)", "canonical": "#0A0C0B", "tonalRamp": ["#000000", "#050706", "#0A0C0B", "#14171A", "#1E2225", "#2A2F31", "#5E6669", "#9AA1A4"] },
-      "field": { "role": "neutral", "displayName": "Instrument Field", "canonical": "#14171A", "tonalRamp": ["#000000", "#0B0E10", "#14171A", "#1E2225", "#2A2F31", "#454C4F", "#7C8488", "#C2C8CB"] },
-      "field-live": { "role": "neutral", "displayName": "Field Under The Eye", "canonical": "#1E2225", "tonalRamp": ["#0A0C0B", "#14171A", "#1E2225", "#2A2F31", "#3C4346", "#5E6669", "#9AA1A4", "#D3D8DA"] },
-      "session-best": { "role": "primary", "displayName": "Session Purple", "canonical": "#B473E8", "tonalRamp": ["#1D1029", "#301A44", "#492868", "#66399A", "#8A51C8", "#B473E8", "#D9A6FF", "#F0DCFF"] },
-      "on-session-best": { "role": "primary", "displayName": "Knockout Ink", "canonical": "#150E1C", "tonalRamp": ["#0A060E", "#150E1C", "#241834", "#38264F", "#4F3670", "#7A56A6", "#AE8FD2", "#E0D2F0"] },
-      "marking": { "role": "neutral", "displayName": "Luminous Marking", "canonical": "#F2F4F3", "tonalRamp": ["#2A2F31", "#454C4F", "#5E6669", "#7C8488", "#9AA1A4", "#C2C8CB", "#F2F4F3", "#FFFFFF"] },
-      "marking-dim": { "role": "neutral", "displayName": "Marking Dim", "canonical": "#9AA1A4", "tonalRamp": ["#14171A", "#2A2F31", "#454C4F", "#5E6669", "#7C8488", "#9AA1A4", "#C2C8CB", "#F2F4F3"] },
-      "marking-faint": { "role": "neutral", "displayName": "Marking Faint (large marks only)", "canonical": "#5E6669", "tonalRamp": ["#0A0C0B", "#14171A", "#2A2F31", "#454C4F", "#5E6669", "#7C8488", "#9AA1A4", "#C2C8CB"] },
-      "personal-best": { "role": "secondary", "displayName": "Gain Green", "canonical": "#3FD07A", "tonalRamp": ["#08190F", "#0F2F1C", "#17482B", "#22693F", "#2F9459", "#3FD07A", "#4FF08C", "#B6F7CE"] },
-      "down-on-time": { "role": "secondary", "displayName": "Down Amber", "canonical": "#E8B33A", "tonalRamp": ["#251A05", "#3E2C09", "#5C410E", "#845D15", "#B3801F", "#E8B33A", "#FFC64A", "#FCE6AD"] },
-      "bezel": { "role": "neutral", "displayName": "Milled Bezel Hairline", "canonical": "#2A2F31", "tonalRamp": ["#000000", "#0A0C0B", "#14171A", "#1E2225", "#2A2F31", "#333A3D", "#5E6669", "#9AA1A4"] },
-      "fault": { "role": "tertiary", "displayName": "Fault Red", "canonical": "#E5453A", "tonalRamp": ["#2B0B08", "#45110C", "#631912", "#8C241A", "#BC3127", "#E5453A", "#FF5A47", "#FFC0B7"] }
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#170B0C",
+        "sourceRole": "bgDeep",
+        "tonalRamp": [
+          "#2E1E1F",
+          "#5A2B2F",
+          "#803D43",
+          "#A64F56",
+          "#BB7278",
+          "#CE979C",
+          "#E1C1C4",
+          "#F5F0F0"
+        ]
+      },
+      "container": {
+        "role": "neutral",
+        "displayName": "Container",
+        "canonical": "#251214",
+        "sourceRole": "bgCard",
+        "tonalRamp": [
+          "#2E1E20",
+          "#592B30",
+          "#7F3E45",
+          "#A55059",
+          "#BB727A",
+          "#CD989E",
+          "#E1C1C5",
+          "#F5F0F0"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#361C1F",
+        "sourceRole": "bgElevated",
+        "tonalRamp": [
+          "#2E1F21",
+          "#572D32",
+          "#7C4047",
+          "#A1545D",
+          "#B8757D",
+          "#CB9AA0",
+          "#E0C3C6",
+          "#F5F0F0"
+        ]
+      },
+      "chrome-rosso": {
+        "role": "primary",
+        "displayName": "Rosso Chrome",
+        "canonical": "#8C0F17",
+        "sourceRole": "shell",
+        "tonalRamp": [
+          "#391416",
+          "#780D14",
+          "#AA121C",
+          "#DD1824",
+          "#EB424D",
+          "#F0757D",
+          "#F6ACB1",
+          "#F8ECED"
+        ]
+      },
+      "on-chrome": {
+        "role": "primary",
+        "displayName": "On Chrome",
+        "canonical": "#FFFFFF",
+        "sourceRole": "onShell",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5E5E5E",
+          "#7A7A7A",
+          "#969696",
+          "#B2B2B2",
+          "#D1D1D1",
+          "#F2F2F2"
+        ]
+      },
+      "on-chrome-muted": {
+        "role": "primary",
+        "displayName": "On Chrome Muted",
+        "canonical": "#F3C9CC",
+        "sourceRole": "onShellMuted",
+        "tonalRamp": [
+          "#35181A",
+          "#6C181E",
+          "#9A222B",
+          "#C82D38",
+          "#D9545D",
+          "#E38289",
+          "#EEB4B8",
+          "#F7EDEE"
+        ]
+      },
+      "action-red": {
+        "role": "primary",
+        "displayName": "Action Red",
+        "canonical": "#D3121D",
+        "sourceRole": "accent",
+        "tonalRamp": [
+          "#3A1315",
+          "#7A0A11",
+          "#AE0F18",
+          "#E2131F",
+          "#EF3E48",
+          "#F37279",
+          "#F8AAAF",
+          "#F9ECED"
+        ]
+      },
+      "on-action": {
+        "role": "primary",
+        "displayName": "On Action",
+        "canonical": "#FFFFFF",
+        "sourceRole": "onAccent",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5E5E5E",
+          "#7A7A7A",
+          "#969696",
+          "#B2B2B2",
+          "#D1D1D1",
+          "#F2F2F2"
+        ]
+      },
+      "action-muted": {
+        "role": "primary",
+        "displayName": "Action Muted",
+        "canonical": "#B58A8D",
+        "sourceRole": "accentMuted",
+        "tonalRamp": [
+          "#2B2122",
+          "#513335",
+          "#74494C",
+          "#965F63",
+          "#AE7F82",
+          "#C4A1A4",
+          "#DBC7C8",
+          "#F4F1F1"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#F7F1F1",
+        "sourceRole": "textPrimary",
+        "tonalRamp": [
+          "#2D2020",
+          "#543030",
+          "#784545",
+          "#9C5959",
+          "#B37A7A",
+          "#C79E9E",
+          "#DEC5C5",
+          "#F4F0F0"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "#D2BDBF",
+        "sourceRole": "textMuted",
+        "tonalRamp": [
+          "#2B2223",
+          "#4F3638",
+          "#704D50",
+          "#926368",
+          "#AA8386",
+          "#C1A4A7",
+          "#DAC8CA",
+          "#F4F1F1"
+        ]
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Ink Faint",
+        "canonical": "#AE9497",
+        "sourceRole": "textFaint",
+        "tonalRamp": [
+          "#292324",
+          "#4B393B",
+          "#6B5154",
+          "#8B696D",
+          "#A5888B",
+          "#BDA8AA",
+          "#D7CBCC",
+          "#F3F1F1"
+        ]
+      },
+      "plate-white": {
+        "role": "secondary",
+        "displayName": "Plate White",
+        "canonical": "#F7F5EF",
+        "sourceRole": "plate",
+        "tonalRamp": [
+          "#2E2A1F",
+          "#584D2C",
+          "#7E6E3F",
+          "#A38F52",
+          "#B9A874",
+          "#CCBF99",
+          "#E0D9C2",
+          "#F5F4F0"
+        ]
+      },
+      "plate-ink": {
+        "role": "secondary",
+        "displayName": "Plate Ink",
+        "canonical": "#111111",
+        "sourceRole": "onPlate",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5E5E5E",
+          "#7A7A7A",
+          "#969696",
+          "#B2B2B2",
+          "#D1D1D1",
+          "#F2F2F2"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#3D2326",
+        "sourceRole": "sectorLine",
+        "tonalRamp": [
+          "#2C2021",
+          "#543034",
+          "#78454B",
+          "#9C5961",
+          "#B37A81",
+          "#C79EA3",
+          "#DEC5C8",
+          "#F4F0F1"
+        ]
+      },
+      "grid-major": {
+        "role": "neutral",
+        "displayName": "Grid Major",
+        "canonical": "#43262A",
+        "sourceRole": "gridMajor",
+        "tonalRamp": [
+          "#2D2022",
+          "#553035",
+          "#78444B",
+          "#9C5962",
+          "#B37A82",
+          "#C89DA3",
+          "#DEC4C8",
+          "#F4F0F1"
+        ]
+      },
+      "series-primary": {
+        "role": "tertiary",
+        "displayName": "Series Primary",
+        "canonical": "#FF5A52",
+        "sourceRole": "seriesPrimary",
+        "tonalRamp": [
+          "#3D110F",
+          "#850600",
+          "#BD0900",
+          "#F50B00",
+          "#FF382E",
+          "#FF6D66",
+          "#FFA7A3",
+          "#FAEBEB"
+        ]
+      },
+      "series-compare": {
+        "role": "tertiary",
+        "displayName": "Series Compare",
+        "canonical": "#7CC4FF",
+        "sourceRole": "seriesCompare",
+        "tonalRamp": [
+          "#0F293D",
+          "#004985",
+          "#0068BD",
+          "#0087F5",
+          "#2EA1FF",
+          "#66BAFF",
+          "#A3D6FF",
+          "#EBF3FA"
+        ]
+      },
+      "gain-on-dark": {
+        "role": "state",
+        "displayName": "Gain (dark grounds)",
+        "canonical": "#3DDC84",
+        "sourceRole": "deltaGood",
+        "tonalRamp": [
+          "#163625",
+          "#14703D",
+          "#1DA057",
+          "#25CF71",
+          "#4EDF8F",
+          "#7DE8AD",
+          "#B1F1CE",
+          "#EDF8F2"
+        ]
+      },
+      "loss-on-dark": {
+        "role": "state",
+        "displayName": "Loss (dark grounds)",
+        "canonical": "#FFB020",
+        "sourceRole": "deltaBad",
+        "tonalRamp": [
+          "#3D2D0F",
+          "#855600",
+          "#BD7A00",
+          "#F59E00",
+          "#FFB52E",
+          "#FFC966",
+          "#FFDEA3",
+          "#FAF4EB"
+        ]
+      },
+      "fault-on-dark": {
+        "role": "state",
+        "displayName": "Fault (dark grounds)",
+        "canonical": "#FF5C5C",
+        "sourceRole": "danger",
+        "tonalRamp": [
+          "#3D0F0F",
+          "#850000",
+          "#BD0000",
+          "#F50000",
+          "#FF2E2E",
+          "#FF6666",
+          "#FFA3A3",
+          "#FAEBEB"
+        ]
+      },
+      "gain-on-paper": {
+        "role": "state",
+        "displayName": "Gain (paper)",
+        "canonical": "#1B7A3E",
+        "sourceRole": "deltaGood",
+        "tonalRamp": [
+          "#183522",
+          "#186D37",
+          "#229B4F",
+          "#2CC866",
+          "#54D985",
+          "#82E3A6",
+          "#B4EEC9",
+          "#EDF7F1"
+        ]
+      },
+      "loss-on-paper": {
+        "role": "state",
+        "displayName": "Loss (paper)",
+        "canonical": "#985A00",
+        "sourceRole": "deltaBad",
+        "tonalRamp": [
+          "#3D2A0F",
+          "#854F00",
+          "#BD7000",
+          "#F59100",
+          "#FFAA2E",
+          "#FFC166",
+          "#FFDAA3",
+          "#FAF4EB"
+        ]
+      },
+      "fault-on-paper": {
+        "role": "state",
+        "displayName": "Fault (paper)",
+        "canonical": "#B3141E",
+        "sourceRole": "danger",
+        "tonalRamp": [
+          "#391416",
+          "#770D14",
+          "#AA131C",
+          "#DC1925",
+          "#EA434D",
+          "#F0757D",
+          "#F6ACB1",
+          "#F8ECED"
+        ]
+      }
     },
     "typographyMeta": {
-      "display-numeric": { "displayName": "Display Numeric", "purpose": "The dominant readout - live delta, the split just crossed, the running clock. Largest thing in every frame. Never used below ~20sp." },
-      "stat-value": { "displayName": "Stat Value", "purpose": "A secondary instrument value: best, last, split, speed, count." },
-      "title-large": { "displayName": "Title Large", "purpose": "A field's own name, a car on its placard, the label of a compact control." },
-      "title-medium": { "displayName": "Title Medium", "purpose": "A row label; the empty-state headline." },
-      "label": { "displayName": "Placard Cap", "purpose": "The cap under every instrument, every section title, every status word. Always uppercased at the call site." },
-      "body": { "displayName": "Body", "purpose": "Running text, where any survives. A dash has almost no prose." }
+      "display-numeric": {
+        "displayName": "Display numeric",
+        "purpose": "The one number a screen exists to show; set as the world's key figure."
+      },
+      "stat-value": {
+        "displayName": "Stat value",
+        "purpose": "Best, last, split, speed, count."
+      },
+      "title-large": {
+        "displayName": "Title large",
+        "purpose": "Card titles, a car's name, a screen's own heading."
+      },
+      "title-medium": {
+        "displayName": "Title medium",
+        "purpose": "Row labels, button labels, emphasised body."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Captions, metadata, the name under a stat."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text."
+      }
     },
-    "shadows": [],
-    "motion": [
-      { "name": "standard", "value": "spring(dampingRatio = 1.0, stiffness = 247) // response 0.4s", "purpose": "Default for anything not gesture-driven, including the segmented bar fill. Critically damped - no overshoot." },
-      { "name": "snappy", "value": "spring(dampingRatio = 1.0, stiffness = 439) // response 0.3s", "purpose": "Press states and selection. Wants to feel immediate." },
-      { "name": "sheet", "value": "spring(dampingRatio = 0.8, stiffness = 439)", "purpose": "The only bouncy spec in the system - a sheet is only ever moved by a gesture, so it may carry momentum." },
-      { "name": "contentSize", "value": "spring(dampingRatio = 1.0, stiffness = 247, visibilityThreshold = IntSize(1,1))", "purpose": "Integer-valued animations need an explicit threshold or the spring never formally finishes." },
-      { "name": "decay", "value": "exponentialDecay(frictionMultiplier = 1f)", "purpose": "Flick projection - snap against where the gesture would come to rest, not the release position." },
-      { "name": "reduced-motion", "value": "Settings.Global.ANIMATOR_DURATION_SCALE == 0f -> snap()", "purpose": "Android's honest reduced-motion signal. Springs become snaps; press transforms become a non-vestibular opacity dip." }
+    "worlds": [
+      {
+        "id": "racing",
+        "nameEn": "Racing colours",
+        "nameHu": "Versenyszínek",
+        "treatments": {
+          "container": "BORDERED",
+          "topBar": "PAINTED",
+          "tabBar": "DOCKED_STRIPE",
+          "keyFigure": "PLATE",
+          "capsHeadings": true,
+          "plotGrid": false,
+          "corners": {
+            "badge": 4,
+            "chip": 6,
+            "control": 6,
+            "card": 8,
+            "sheet": 12,
+            "pill": "capsule"
+          }
+        },
+        "typography": {
+          "display-numeric": {
+            "fontFamily": "Archivo Expanded (wdth 125)",
+            "fontSize": "38sp",
+            "lineHeight": "44sp",
+            "fontWeight": 900,
+            "letterSpacing": "-0.8sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "stat-value": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "20sp",
+            "lineHeight": "25sp",
+            "fontWeight": 800,
+            "letterSpacing": "-0.3sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "title-large": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "21sp",
+            "lineHeight": "26sp",
+            "fontWeight": 800,
+            "letterSpacing": "-0.2sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "title-medium": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "15sp",
+            "lineHeight": "22sp",
+            "fontWeight": 700,
+            "letterSpacing": "0sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "label": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "12sp",
+            "lineHeight": "16sp",
+            "fontWeight": 500,
+            "letterSpacing": "0.2sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "body": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "15sp",
+            "lineHeight": "22sp",
+            "fontWeight": 400,
+            "letterSpacing": "0sp",
+            "fontFeature": "tnum, lnum"
+          }
+        },
+        "variants": [
+          {
+            "key": "racing/it",
+            "nameEn": "Italy",
+            "nameHu": "Olasz",
+            "light": false,
+            "mapStyle": "dark",
+            "keyColors": {
+              "bgDeep": "#170B0C",
+              "bgCard": "#251214",
+              "shell": "#8C0F17",
+              "onShell": "#FFFFFF",
+              "accent": "#D3121D",
+              "onAccent": "#FFFFFF",
+              "textPrimary": "#F7F1F1",
+              "plate": "#F7F5EF",
+              "onPlate": "#111111",
+              "signature": "#F7F5EF"
+            }
+          },
+          {
+            "key": "racing/gb",
+            "nameEn": "Britain",
+            "nameHu": "Brit",
+            "light": false,
+            "mapStyle": "dark",
+            "keyColors": {
+              "bgDeep": "#08130E",
+              "bgCard": "#0F2219",
+              "shell": "#0F4A31",
+              "onShell": "#FFFFFF",
+              "accent": "#1A784C",
+              "onAccent": "#FFFFFF",
+              "textPrimary": "#F1F6F3",
+              "plate": "#F7F5EF",
+              "onPlate": "#111111",
+              "signature": "#F2C14E"
+            }
+          },
+          {
+            "key": "racing/fr",
+            "nameEn": "France",
+            "nameHu": "Francia",
+            "light": false,
+            "mapStyle": "dark",
+            "keyColors": {
+              "bgDeep": "#070C18",
+              "bgCard": "#0E182D",
+              "shell": "#123B8C",
+              "onShell": "#FFFFFF",
+              "accent": "#2563D9",
+              "onAccent": "#FFFFFF",
+              "textPrimary": "#F1F4FA",
+              "plate": "#F7F5EF",
+              "onPlate": "#111111",
+              "signature": "#F7F5EF"
+            }
+          },
+          {
+            "key": "racing/de",
+            "nameEn": "Germany",
+            "nameHu": "Német",
+            "light": true,
+            "mapStyle": "positron",
+            "keyColors": {
+              "bgDeep": "#E7EAED",
+              "bgCard": "#F7F8F9",
+              "shell": "#BCC3CA",
+              "onShell": "#101214",
+              "accent": "#B0121D",
+              "onAccent": "#FFFFFF",
+              "textPrimary": "#101214",
+              "plate": "#FFFFFF",
+              "onPlate": "#A80F1A",
+              "signature": "#A80F1A"
+            }
+          },
+          {
+            "key": "racing/be",
+            "nameEn": "Belgium",
+            "nameHu": "Belga",
+            "light": false,
+            "mapStyle": "dark",
+            "keyColors": {
+              "bgDeep": "#0E0E0C",
+              "bgCard": "#1A1A17",
+              "shell": "#F2C300",
+              "onShell": "#111111",
+              "accent": "#F2C300",
+              "onAccent": "#111111",
+              "textPrimary": "#F6F4EC",
+              "plate": "#F2C300",
+              "onPlate": "#111111",
+              "signature": "#F2C300"
+            }
+          },
+          {
+            "key": "racing/nl",
+            "nameEn": "Netherlands",
+            "nameHu": "Holland",
+            "light": false,
+            "mapStyle": "dark",
+            "keyColors": {
+              "bgDeep": "#150C06",
+              "bgCard": "#24150B",
+              "shell": "#9A3D0A",
+              "onShell": "#FFFFFF",
+              "accent": "#FF6A13",
+              "onAccent": "#1A0A02",
+              "textPrimary": "#FBF4EF",
+              "plate": "#F7F5EF",
+              "onPlate": "#111111",
+              "signature": "#F7F5EF"
+            }
+          },
+          {
+            "key": "racing/jp",
+            "nameEn": "Japan",
+            "nameHu": "Japán",
+            "light": true,
+            "mapStyle": "positron",
+            "keyColors": {
+              "bgDeep": "#F2EDE0",
+              "bgCard": "#FBF8F0",
+              "shell": "#F2EDE0",
+              "onShell": "#141210",
+              "accent": "#BC0F20",
+              "onAccent": "#FFFFFF",
+              "textPrimary": "#141210",
+              "plate": "#FFFFFF",
+              "onPlate": "#141210",
+              "signature": "#BC0F20"
+            }
+          },
+          {
+            "key": "racing/hu",
+            "nameEn": "Hungary",
+            "nameHu": "Magyar",
+            "light": true,
+            "mapStyle": "positron",
+            "keyColors": {
+              "bgDeep": "#F3F3EE",
+              "bgCard": "#FCFCF9",
+              "shell": "#1C6435",
+              "onShell": "#FFFFFF",
+              "accent": "#C0141F",
+              "onAccent": "#FFFFFF",
+              "textPrimary": "#121412",
+              "plate": "#FFFFFF",
+              "onPlate": "#111111",
+              "signature": "#1C6435"
+            }
+          }
+        ]
+      },
+      {
+        "id": "sheet",
+        "nameEn": "Timing sheet",
+        "nameHu": "Időmérő lap",
+        "treatments": {
+          "container": "RULED",
+          "topBar": "RULED",
+          "tabBar": "DOCKED_UNDERLINE",
+          "keyFigure": "RING",
+          "capsHeadings": true,
+          "plotGrid": false,
+          "corners": {
+            "badge": 0,
+            "chip": 0,
+            "control": 0,
+            "card": 0,
+            "sheet": 0,
+            "pill": "square"
+          }
+        },
+        "typography": {
+          "display-numeric": {
+            "fontFamily": "Courier Prime",
+            "fontSize": "40sp",
+            "lineHeight": "46sp",
+            "fontWeight": 700,
+            "letterSpacing": "-1.2sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "stat-value": {
+            "fontFamily": "Courier Prime",
+            "fontSize": "20sp",
+            "lineHeight": "26sp",
+            "fontWeight": 700,
+            "letterSpacing": "-0.4sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "title-large": {
+            "fontFamily": "Archivo Condensed (wdth 75)",
+            "fontSize": "23sp",
+            "lineHeight": "28sp",
+            "fontWeight": 700,
+            "letterSpacing": "0sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "title-medium": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "15sp",
+            "lineHeight": "22sp",
+            "fontWeight": 600,
+            "letterSpacing": "0sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "label": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "12sp",
+            "lineHeight": "16sp",
+            "fontWeight": 500,
+            "letterSpacing": "0.2sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "body": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "15sp",
+            "lineHeight": "22sp",
+            "fontWeight": 400,
+            "letterSpacing": "0sp",
+            "fontFeature": "tnum, lnum"
+          }
+        },
+        "variants": [
+          {
+            "key": "sheet/white",
+            "nameEn": "Original",
+            "nameHu": "Eredeti",
+            "light": true,
+            "mapStyle": "positron",
+            "keyColors": {
+              "bgDeep": "#F5F2EA",
+              "bgCard": "#FBF9F3",
+              "shell": "#F5F2EA",
+              "onShell": "#141414",
+              "accent": "#141414",
+              "onAccent": "#F5F2EA",
+              "textPrimary": "#141414",
+              "plate": "#F5F2EA",
+              "onPlate": "#141414",
+              "signature": "#C8102E"
+            }
+          },
+          {
+            "key": "sheet/yellow",
+            "nameEn": "Yellow copy",
+            "nameHu": "Sárga másolat",
+            "light": true,
+            "mapStyle": "positron",
+            "keyColors": {
+              "bgDeep": "#F2E5AE",
+              "bgCard": "#F8EFC8",
+              "shell": "#F2E5AE",
+              "onShell": "#141414",
+              "accent": "#141414",
+              "onAccent": "#F2E5AE",
+              "textPrimary": "#141414",
+              "plate": "#F2E5AE",
+              "onPlate": "#141414",
+              "signature": "#B50E28"
+            }
+          },
+          {
+            "key": "sheet/pink",
+            "nameEn": "Pink copy",
+            "nameHu": "Rózsaszín másolat",
+            "light": true,
+            "mapStyle": "positron",
+            "keyColors": {
+              "bgDeep": "#F2DCDA",
+              "bgCard": "#F8EBEA",
+              "shell": "#F2DCDA",
+              "onShell": "#141414",
+              "accent": "#141414",
+              "onAccent": "#F2DCDA",
+              "textPrimary": "#141414",
+              "plate": "#F2DCDA",
+              "onPlate": "#141414",
+              "signature": "#A80D26"
+            }
+          },
+          {
+            "key": "sheet/night",
+            "nameEn": "Night print",
+            "nameHu": "Éjszakai nyomat",
+            "light": false,
+            "mapStyle": "dark",
+            "keyColors": {
+              "bgDeep": "#0F0F0D",
+              "bgCard": "#181816",
+              "shell": "#0F0F0D",
+              "onShell": "#EFEBE1",
+              "accent": "#EFEBE1",
+              "onAccent": "#0F0F0D",
+              "textPrimary": "#EFEBE1",
+              "plate": "#0F0F0D",
+              "onPlate": "#EFEBE1",
+              "signature": "#FF5A5F"
+            }
+          }
+        ]
+      },
+      {
+        "id": "dyno",
+        "nameEn": "Dyno sheet",
+        "nameHu": "Fékpadlap",
+        "treatments": {
+          "container": "PRINTOUT",
+          "topBar": "PAINTED",
+          "tabBar": "DOCKED_STRIPE",
+          "keyFigure": "PEAK_BOX",
+          "capsHeadings": true,
+          "plotGrid": true,
+          "corners": {
+            "badge": 2,
+            "chip": 2,
+            "control": 2,
+            "card": 2,
+            "sheet": 4,
+            "pill": "2dp"
+          }
+        },
+        "typography": {
+          "display-numeric": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "40sp",
+            "lineHeight": "46sp",
+            "fontWeight": 800,
+            "letterSpacing": "-1.0sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "stat-value": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "20sp",
+            "lineHeight": "26sp",
+            "fontWeight": 700,
+            "letterSpacing": "-0.3sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "title-large": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "21sp",
+            "lineHeight": "26sp",
+            "fontWeight": 800,
+            "letterSpacing": "-0.2sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "title-medium": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "15sp",
+            "lineHeight": "22sp",
+            "fontWeight": 600,
+            "letterSpacing": "0sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "label": {
+            "fontFamily": "Archivo Condensed (wdth 75)",
+            "fontSize": "13sp",
+            "lineHeight": "16sp",
+            "fontWeight": 600,
+            "letterSpacing": "0.3sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "body": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "15sp",
+            "lineHeight": "22sp",
+            "fontWeight": 400,
+            "letterSpacing": "0sp",
+            "fontFeature": "tnum, lnum"
+          }
+        },
+        "variants": [
+          {
+            "key": "dyno/green",
+            "nameEn": "Green grid",
+            "nameHu": "Zöld rács",
+            "light": true,
+            "mapStyle": "positron",
+            "keyColors": {
+              "bgDeep": "#F2F5F0",
+              "bgCard": "#FFFFFF",
+              "shell": "#123B2F",
+              "onShell": "#FFFFFF",
+              "accent": "#17573F",
+              "onAccent": "#FFFFFF",
+              "textPrimary": "#111412",
+              "plate": "#FFFFFF",
+              "onPlate": "#111412",
+              "signature": "#D7263D"
+            }
+          },
+          {
+            "key": "dyno/blue",
+            "nameEn": "Blue grid",
+            "nameHu": "Kék rács",
+            "light": true,
+            "mapStyle": "positron",
+            "keyColors": {
+              "bgDeep": "#F1F4F8",
+              "bgCard": "#FFFFFF",
+              "shell": "#14325C",
+              "onShell": "#FFFFFF",
+              "accent": "#1D4E89",
+              "onAccent": "#FFFFFF",
+              "textPrimary": "#10131A",
+              "plate": "#FFFFFF",
+              "onPlate": "#10131A",
+              "signature": "#D7263D"
+            }
+          },
+          {
+            "key": "dyno/thermal",
+            "nameEn": "Thermal paper",
+            "nameHu": "Hőpapír",
+            "light": true,
+            "mapStyle": "positron",
+            "keyColors": {
+              "bgDeep": "#F1F1EE",
+              "bgCard": "#FAFAF8",
+              "shell": "#2A2A28",
+              "onShell": "#FFFFFF",
+              "accent": "#2A2A28",
+              "onAccent": "#FFFFFF",
+              "textPrimary": "#151514",
+              "plate": "#FAFAF8",
+              "onPlate": "#151514",
+              "signature": "#151514"
+            }
+          },
+          {
+            "key": "dyno/cell",
+            "nameEn": "Night cell",
+            "nameHu": "Éjszakai mérőcella",
+            "light": false,
+            "mapStyle": "dark",
+            "keyColors": {
+              "bgDeep": "#0A0F0C",
+              "bgCard": "#111915",
+              "shell": "#0F261C",
+              "onShell": "#E8F4EC",
+              "accent": "#3BD18A",
+              "onAccent": "#03140B",
+              "textPrimary": "#E8F4EC",
+              "plate": "#0A0F0C",
+              "onPlate": "#E8F4EC",
+              "signature": "#3BD18A"
+            }
+          }
+        ]
+      },
+      {
+        "id": "manual",
+        "nameEn": "Workshop manual",
+        "nameHu": "Szerelési kézikönyv",
+        "treatments": {
+          "container": "FRAMED",
+          "topBar": "PAINTED",
+          "tabBar": "DOCKED_UNDERLINE",
+          "keyFigure": "CALLOUT",
+          "capsHeadings": true,
+          "plotGrid": false,
+          "corners": {
+            "badge": 0,
+            "chip": 0,
+            "control": 0,
+            "card": 0,
+            "sheet": 0,
+            "pill": "square"
+          }
+        },
+        "typography": {
+          "display-numeric": {
+            "fontFamily": "Archivo Condensed (wdth 75)",
+            "fontSize": "44sp",
+            "lineHeight": "48sp",
+            "fontWeight": 800,
+            "letterSpacing": "-0.6sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "stat-value": {
+            "fontFamily": "Archivo Condensed (wdth 75)",
+            "fontSize": "21sp",
+            "lineHeight": "26sp",
+            "fontWeight": 800,
+            "letterSpacing": "0sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "title-large": {
+            "fontFamily": "Archivo Condensed (wdth 75)",
+            "fontSize": "24sp",
+            "lineHeight": "28sp",
+            "fontWeight": 800,
+            "letterSpacing": "0sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "title-medium": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "15sp",
+            "lineHeight": "22sp",
+            "fontWeight": 700,
+            "letterSpacing": "0sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "label": {
+            "fontFamily": "Archivo Condensed (wdth 75)",
+            "fontSize": "13sp",
+            "lineHeight": "16sp",
+            "fontWeight": 600,
+            "letterSpacing": "0.3sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "body": {
+            "fontFamily": "Archivo (wdth 100)",
+            "fontSize": "15sp",
+            "lineHeight": "22sp",
+            "fontWeight": 400,
+            "letterSpacing": "0sp",
+            "fontFeature": "tnum, lnum"
+          }
+        },
+        "variants": [
+          {
+            "key": "manual/orange",
+            "nameEn": "Orange cover",
+            "nameHu": "Narancs borító",
+            "light": true,
+            "mapStyle": "positron",
+            "keyColors": {
+              "bgDeep": "#F2EEE3",
+              "bgCard": "#F9F7F0",
+              "shell": "#E0501F",
+              "onShell": "#141414",
+              "accent": "#141414",
+              "onAccent": "#F9F7F0",
+              "textPrimary": "#141414",
+              "plate": "#F9F7F0",
+              "onPlate": "#141414",
+              "signature": "#E0501F"
+            }
+          },
+          {
+            "key": "manual/blue",
+            "nameEn": "Blue cover",
+            "nameHu": "Kék borító",
+            "light": true,
+            "mapStyle": "positron",
+            "keyColors": {
+              "bgDeep": "#EEF0F1",
+              "bgCard": "#F8F9FA",
+              "shell": "#1F4F8A",
+              "onShell": "#FFFFFF",
+              "accent": "#141414",
+              "onAccent": "#F8F9FA",
+              "textPrimary": "#141414",
+              "plate": "#F8F9FA",
+              "onPlate": "#141414",
+              "signature": "#1F4F8A"
+            }
+          },
+          {
+            "key": "manual/workshop",
+            "nameEn": "Workshop",
+            "nameHu": "Sötét műhely",
+            "light": false,
+            "mapStyle": "dark",
+            "keyColors": {
+              "bgDeep": "#15161A",
+              "bgCard": "#1D1F24",
+              "shell": "#E0501F",
+              "onShell": "#141414",
+              "accent": "#F2EEE3",
+              "onAccent": "#141414",
+              "textPrimary": "#F2EEE3",
+              "plate": "#1D1F24",
+              "onPlate": "#F2EEE3",
+              "signature": "#FF7A45"
+            }
+          }
+        ]
+      },
+      {
+        "id": "usual",
+        "nameEn": "The usual",
+        "nameHu": "A megszokott",
+        "treatments": {
+          "container": "RAISED",
+          "topBar": "PLAIN",
+          "tabBar": "DOCKED_PILL",
+          "keyFigure": "PLAIN",
+          "capsHeadings": false,
+          "plotGrid": false,
+          "corners": {
+            "badge": 8,
+            "chip": 12,
+            "control": 16,
+            "card": 24,
+            "sheet": 28,
+            "pill": "capsule"
+          }
+        },
+        "typography": {
+          "display-numeric": {
+            "fontFamily": "platform sans-serif",
+            "fontSize": "40sp",
+            "lineHeight": "46sp",
+            "fontWeight": 600,
+            "letterSpacing": "-0.8sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "stat-value": {
+            "fontFamily": "platform sans-serif",
+            "fontSize": "20sp",
+            "lineHeight": "26sp",
+            "fontWeight": 600,
+            "letterSpacing": "-0.2sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "title-large": {
+            "fontFamily": "platform sans-serif",
+            "fontSize": "20sp",
+            "lineHeight": "26sp",
+            "fontWeight": 600,
+            "letterSpacing": "-0.1sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "title-medium": {
+            "fontFamily": "platform sans-serif",
+            "fontSize": "15sp",
+            "lineHeight": "22sp",
+            "fontWeight": 600,
+            "letterSpacing": "0sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "label": {
+            "fontFamily": "platform sans-serif",
+            "fontSize": "12sp",
+            "lineHeight": "16sp",
+            "fontWeight": 400,
+            "letterSpacing": "0.1sp",
+            "fontFeature": "tnum, lnum"
+          },
+          "body": {
+            "fontFamily": "platform sans-serif",
+            "fontSize": "15sp",
+            "lineHeight": "22sp",
+            "fontWeight": 400,
+            "letterSpacing": "0sp",
+            "fontFeature": "tnum, lnum"
+          }
+        },
+        "variants": [
+          {
+            "key": "usual/orange",
+            "nameEn": "Orange",
+            "nameHu": "Narancs",
+            "light": false,
+            "mapStyle": "dark",
+            "keyColors": {
+              "bgDeep": "#0F1115",
+              "bgCard": "#1A1D23",
+              "shell": "#0F1115",
+              "onShell": "#F4F5F7",
+              "accent": "#FF6B1A",
+              "onAccent": "#1F0E04",
+              "textPrimary": "#F4F5F7",
+              "plate": "#1A1D23",
+              "onPlate": "#F4F5F7",
+              "signature": "#FF6B1A"
+            }
+          },
+          {
+            "key": "usual/blue",
+            "nameEn": "Blue",
+            "nameHu": "Kék",
+            "light": false,
+            "mapStyle": "dark",
+            "keyColors": {
+              "bgDeep": "#0F1115",
+              "bgCard": "#1A1D23",
+              "shell": "#0F1115",
+              "onShell": "#F4F5F7",
+              "accent": "#4C8DFF",
+              "onAccent": "#06142E",
+              "textPrimary": "#F4F5F7",
+              "plate": "#1A1D23",
+              "onPlate": "#F4F5F7",
+              "signature": "#4C8DFF"
+            }
+          },
+          {
+            "key": "usual/purple",
+            "nameEn": "Purple",
+            "nameHu": "Lila",
+            "light": false,
+            "mapStyle": "dark",
+            "keyColors": {
+              "bgDeep": "#0F1115",
+              "bgCard": "#1A1D23",
+              "shell": "#0F1115",
+              "onShell": "#F4F5F7",
+              "accent": "#A274FF",
+              "onAccent": "#150A2E",
+              "textPrimary": "#F4F5F7",
+              "plate": "#1A1D23",
+              "onPlate": "#F4F5F7",
+              "signature": "#A274FF"
+            }
+          },
+          {
+            "key": "usual/teal",
+            "nameEn": "Teal",
+            "nameHu": "Türkiz",
+            "light": false,
+            "mapStyle": "dark",
+            "keyColors": {
+              "bgDeep": "#0F1115",
+              "bgCard": "#1A1D23",
+              "shell": "#0F1115",
+              "onShell": "#F4F5F7",
+              "accent": "#1FC8B4",
+              "onAccent": "#03201C",
+              "textPrimary": "#F4F5F7",
+              "plate": "#1A1D23",
+              "onPlate": "#F4F5F7",
+              "signature": "#1FC8B4"
+            }
+          }
+        ]
+      }
     ],
-    "breakpoints": [
-      { "name": "hud-landscape", "value": "LocalConfiguration.orientation == ORIENTATION_LANDSCAPE (implemented only on TimeAttackScreen and DragScreen)" }
-    ]
+    "worldsSource": "shared/themes/themes.json (generated by shared/themes/palettes.py; the full 27-role table per variant)",
+    "defaultTheme": "racing/it",
+    "shadows": [
+      {
+        "name": "card-lift",
+        "value": "elevation 10dp, ambient+spot rgba(0,0,0,0.55) on dark grounds / rgba(0,0,0,0.18) on paper",
+        "purpose": "Usual world only: paddockCard and full mode tiles."
+      },
+      {
+        "name": "control-lift",
+        "value": "elevation 4dp, same colour",
+        "purpose": "Usual world only: secondary compact tiles and buttons."
+      },
+      {
+        "name": "primary-lift",
+        "value": "elevation 8dp, same colour",
+        "purpose": "Usual world only: the enabled primary button in the accent colour."
+      },
+      {
+        "name": "trophy-lift",
+        "value": "elevation 28dp, same colour",
+        "purpose": "Usual world only: the session summary's accent trophy disc; flat worlds draw it as paint."
+      },
+      {
+        "name": "top-highlight",
+        "value": "1dp border, vertical gradient rgba(255,255,255,0.06) to transparent",
+        "purpose": "Usual world, dark grounds: lit top edge of a raised card."
+      }
+    ],
+    "motion": [
+      {
+        "name": "theme-crossfade",
+        "value": "tween 250ms on bgDeep, bgCard, shell; snap under reduced motion",
+        "purpose": "One repaint when the theme changes; other roles swap on the same frame."
+      },
+      {
+        "name": "spring-standard",
+        "value": "dampingRatio 1.0, stiffness ~247 (response 0.4s)",
+        "purpose": "Default for anything not gesture-driven, bar fills, content size."
+      },
+      {
+        "name": "spring-snappy",
+        "value": "dampingRatio 1.0, stiffness ~439 (response 0.3s)",
+        "purpose": "Press states and selection."
+      },
+      {
+        "name": "spring-sheet",
+        "value": "dampingRatio 0.8, stiffness ~439",
+        "purpose": "Sheet settle; the only bounce, because a sheet is only moved by a gesture."
+      },
+      {
+        "name": "press-scale",
+        "value": "0.92 icon tiles, 0.96 buttons and chips, 0.97 mode tiles, 0.98 cards",
+        "purpose": "Press feedback through pressable()."
+      },
+      {
+        "name": "hint-reveal",
+        "value": "expandVertically + fadeIn / shrinkVertically + fadeOut",
+        "purpose": "InfoHintBox opening beneath its row."
+      }
+    ],
+    "sunlight": {
+      "ground": "black on dark, white on paper",
+      "bgCard": 0.45,
+      "bgElevated": 0.25,
+      "textMuted": 0.75,
+      "textFaint": 0.6,
+      "sectorLine": 0.35,
+      "gridMajor": 0.25,
+      "hairline": "1dp -> 1.5dp",
+      "sheetTopRule": "2dp -> 3dp"
+    },
+    "sizes": {
+      "topBar": "64dp",
+      "tabBarStripeUnderline": "64dp",
+      "tabBarPill": "76dp",
+      "sectionSwitch": "48dp in a 64dp band",
+      "touchTarget": "48dp",
+      "primaryButton": "52dp",
+      "modeTile": "96dp",
+      "modeTileCompact": "52dp"
+    },
+    "plotGrid": {
+      "worlds": [
+        "dyno"
+      ],
+      "composeLineChart": "five gridMinor divisions per labelled y step; 20 vertical divisions, every fifth gridMajor",
+      "mpAndroidChart": "DataVizColors.plotGrid adds vertical grid lines in chartGrid (gridMajor)",
+      "otherWorlds": "horizontal rules only: sectorLine (Compose), gridMajor (MPAndroidChart)"
+    },
+    "breakpoints": []
   },
   "components": [
-    {
-      "name": "Lit Block (DashAction)",
-      "kind": "button",
-      "refersTo": "dash-action",
-      "description": "The dash's only promoted control: a lit ground, a milled accent edge, and a segment strip that unlights when disabled.",
-      "html": "<button class=\"ds-dash-action\"><span class=\"ds-dash-action-text\"><span class=\"ds-dash-action-label\">KEEP</span><span class=\"ds-dash-action-detail\">SAVE TO THE ARCHIVE</span></span><span class=\"ds-dash-action-strip\"><i></i><i></i><i></i><i></i></span></button>",
-      "css": ".ds-dash-action { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 16px; background: #1E2225; border: 1px solid #B473E8; border-radius: 0; color: #F2F4F3; text-align: left; cursor: pointer; transition: transform 0.12s cubic-bezier(0.2,0,0,1), background 0.12s; } .ds-dash-action-text { display: flex; flex-direction: column; flex: 1; } .ds-dash-action-label { font-family: sans-serif; font-size: 34px; font-weight: 900; letter-spacing: -1.33px; line-height: 1.04; text-transform: uppercase; font-variant-numeric: tabular-nums lining-nums; } .ds-dash-action-detail { margin-top: 3px; font-family: sans-serif; font-size: 10px; font-weight: 500; letter-spacing: 1.4px; text-transform: uppercase; color: #9AA1A4; } .ds-dash-action-strip { display: flex; gap: 2px; width: 34px; height: 26px; } .ds-dash-action-strip i { flex: 1; background: #B473E8; } .ds-dash-action:hover { background: #262B2F; } .ds-dash-action:active { transform: scale(0.98); } .ds-dash-action:focus-visible { outline: 2px solid #F2F4F3; outline-offset: 2px; } .ds-dash-action:disabled { background: #14171A; border-color: #2A2F31; color: #9AA1A4; } .ds-dash-action:disabled .ds-dash-action-strip i { background: #2A2F31; }"
-    },
     {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "A lit block at control scale: accent fill, accent milled edge, knockout ink. Not a pill.",
+      "description": "The screen's one filled action in the world's action colour; flat except in the usual world.",
       "html": "<button class=\"ds-btn-primary\">START SESSION</button>",
-      "css": ".ds-btn-primary { background: #B473E8; color: #150E1C; border: 1px solid #B473E8; border-radius: 0; padding: 12px 16px; font-family: sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 0.26px; text-transform: uppercase; font-variant-numeric: tabular-nums lining-nums; cursor: pointer; transition: transform 0.12s cubic-bezier(0.2,0,0,1); } .ds-btn-primary:active { transform: scale(0.96); } .ds-btn-primary:focus-visible { outline: 2px solid #F2F4F3; outline-offset: 2px; } .ds-btn-primary:disabled { background: #1E2225; border-color: #2A2F31; color: #9AA1A4; }"
+      "css": ".ds-btn-primary { background: #D3121D; color: #FFFFFF; font-family: Archivo, sans-serif; font-weight: 700; font-size: 15px; line-height: 22px; min-height: 52px; padding: 12px 24px; border: none; border-radius: 6px; cursor: pointer; transition: transform 0.2s cubic-bezier(0.2,0,0,1); } .ds-btn-primary:hover { filter: brightness(1.08); } .ds-btn-primary:focus-visible { outline: 2px solid #F7F1F1; outline-offset: 2px; } .ds-btn-primary:active { transform: scale(0.96); } .ds-btn-primary:disabled { opacity: 0.4; }"
     },
     {
       "name": "Toggle Chip",
       "kind": "chip",
       "refersTo": "toggle-chip",
-      "description": "Mode / unit / sector-count picker. Square, filled when selected, hairline when not.",
-      "html": "<div class=\"ds-chip-row\"><button class=\"ds-chip ds-chip-selected\">KM/H</button><button class=\"ds-chip\">MPH</button></div>",
-      "css": ".ds-chip-row { display: flex; gap: 8px; } .ds-chip { background: #1E2225; color: #F2F4F3; border: 1px solid #2A2F31; border-radius: 0; padding: 8px 12px; font-family: sans-serif; font-size: 13px; font-weight: 500; letter-spacing: 0.2px; font-variant-numeric: tabular-nums lining-nums; cursor: pointer; transition: transform 0.12s, background 0.12s; } .ds-chip:active { transform: scale(0.96); } .ds-chip:focus-visible { outline: 2px solid #F2F4F3; outline-offset: 2px; } .ds-chip-selected { background: #B473E8; color: #150E1C; border-color: transparent; }"
+      "description": "A selectable option: mode, unit and count pickers; selected fills with the action colour; the label is one shrink-to-fit line (minimum 11sp).",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip ds-chip-on\" aria-pressed=\"true\">km/h</button><button class=\"ds-chip\" aria-pressed=\"false\">mph</button></div>",
+      "css": ".ds-chips { display: flex; gap: 8px; } .ds-chip { background: #361C1F; color: #F7F1F1; font-family: Archivo, sans-serif; font-weight: 700; font-size: 15px; min-height: 48px; padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap; } .ds-chip:hover { background: #43262A; } .ds-chip:focus-visible { outline: 2px solid #F7F1F1; outline-offset: 2px; } .ds-chip:active { transform: scale(0.96); } .ds-chip-on, .ds-chip-on:hover { background: #D3121D; color: #FFFFFF; }"
     },
     {
-      "name": "Instrument",
+      "name": "Card",
       "kind": "card",
-      "refersTo": "instrument",
-      "description": "A placard cap over a value on a field ground. The dash's only container - there are no cards.",
-      "html": "<div class=\"ds-instrument\"><span class=\"ds-instrument-cap\">LAST LAP</span><span class=\"ds-instrument-value\">1:42.318</span></div>",
-      "css": ".ds-instrument { display: flex; flex-direction: column; background: #14171A; border-radius: 0; padding: 10px 12px; } .ds-instrument-cap { font-family: sans-serif; font-size: 10px; font-weight: 500; letter-spacing: 1.4px; text-transform: uppercase; color: #9AA1A4; } .ds-instrument-value { margin-top: 3px; font-family: sans-serif; font-size: 20px; font-weight: 700; letter-spacing: -0.4px; line-height: 1.2; color: #F2F4F3; font-variant-numeric: tabular-nums lining-nums; }"
+      "refersTo": "card",
+      "description": "The racing world's bordered panel: card fill, 1dp sector-line hairline, 8dp corners.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-cap\">TRACK SESSIONS</div><div class=\"ds-card-val\">6</div></div>",
+      "css": ".ds-card { background: #251214; border: 1px solid #3D2326; border-radius: 8px; padding: 16px; color: #F7F1F1; font-family: Archivo, sans-serif; } .ds-card-val { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums lining-nums; } .ds-card-cap { font-size: 12px; font-weight: 500; letter-spacing: 0.2px; color: #D2BDBF; }"
     },
     {
-      "name": "Readout",
+      "name": "Key Figure (Plate)",
       "kind": "custom",
-      "refersTo": "readout",
-      "description": "The dominant number, sized to be caught peripherally, with its placard caption beneath. The value leads; the caption identifies it afterwards.",
-      "html": "<div class=\"ds-readout\"><div class=\"ds-readout-row\"><span class=\"ds-trend ds-trend-falling\"></span><span class=\"ds-readout-value\">-0.412</span></div><span class=\"ds-readout-caption\">DELTA TO SESSION BEST - LIVE</span></div>",
-      "css": ".ds-readout { display: flex; flex-direction: column; background: #0A0C0B; padding: 16px; } .ds-readout-row { display: flex; align-items: flex-end; gap: 8px; } .ds-readout-value { font-family: sans-serif; font-size: 56px; font-weight: 900; letter-spacing: -2.2px; line-height: 1.04; color: #3FD07A; font-variant-numeric: tabular-nums lining-nums; } .ds-trend { width: 8px; height: 6px; margin-bottom: 10px; } .ds-trend-falling { background: #3FD07A; clip-path: polygon(50% 100%, 100% 0, 0 0); } .ds-readout-caption { margin-top: 2px; font-family: sans-serif; font-size: 10px; font-weight: 500; letter-spacing: 1.4px; text-transform: uppercase; color: #9AA1A4; }"
+      "refersTo": "key-figure-plate",
+      "description": "The racing world's signature: black wide numerals on a white racing plate with an inset keyline.",
+      "html": "<div class=\"ds-kf\"><div class=\"ds-kf-cap\">BEST LAP · PANNONIA-RING</div><div class=\"ds-kf-plate\"><span>02:18.96</span></div></div>",
+      "css": ".ds-kf { background: #251214; padding: 16px; font-family: Archivo, sans-serif; } .ds-kf-cap { color: #D2BDBF; font-size: 12px; font-weight: 600; letter-spacing: 1px; margin-bottom: 6px; } .ds-kf-plate { display: inline-block; background: #F7F5EF; border-radius: 8px; padding: 3px; } .ds-kf-plate span { display: block; border: 1.5px solid #111111; border-radius: 6px; padding: 4px 12px; color: #111111; font-size: 38px; line-height: 44px; font-weight: 900; font-stretch: 125%; letter-spacing: -0.8px; font-variant-numeric: tabular-nums lining-nums; }"
     },
     {
-      "name": "Segment Bar",
+      "name": "Key Figure (Pen Ring)",
       "kind": "custom",
-      "refersTo": null,
-      "description": "The system's one bar language: discrete lit blocks filling outward from a fixed centre datum. Unlit segments are drawn, never omitted, so the range stays visible.",
-      "html": "<div class=\"ds-segbar\"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class=\"ds-seg-datum\"></i><i class=\"ds-seg-on\"></i><i class=\"ds-seg-on\"></i><i class=\"ds-seg-on\"></i><i class=\"ds-seg-on\"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>",
-      "css": ".ds-segbar { display: flex; gap: 2px; height: 14px; width: 100%; } .ds-segbar i { flex: 1; background: #2A2F31; } .ds-segbar .ds-seg-on { background: #3FD07A; } .ds-segbar .ds-seg-datum { flex: 0.6; background: #F2F4F3; }"
+      "refersTo": "key-figure-plate",
+      "description": "The timing sheet's signature: typewriter figures ringed in red pen on paper.",
+      "html": "<div class=\"ds-ring\"><div class=\"ds-ring-cap\">BEST LAP</div><span class=\"ds-ring-val\">02:18.96<svg viewBox=\"0 0 220 70\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path d=\"M20 52 C -10 30, 40 4, 110 4 C 190 4, 225 25, 210 45 C 195 66, 60 70, 22 50 C 10 40, 30 22, 60 14\" fill=\"none\" stroke=\"#C8102E\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg></span></div>",
+      "css": ".ds-ring { background: #FBF9F3; border-top: 2px solid #141414; border-bottom: 1px solid #CFC8B6; padding: 16px; } .ds-ring-cap { font-family: Archivo, sans-serif; color: #57524A; font-size: 12px; font-weight: 600; letter-spacing: 1px; margin-bottom: 8px; } .ds-ring-val { position: relative; display: inline-block; padding: 4px 10px; font-family: 'Courier Prime', 'Courier New', monospace; font-weight: 700; font-size: 40px; letter-spacing: -1.2px; color: #141414; } .ds-ring-val svg { position: absolute; inset: -6px -10px; width: calc(100% + 20px); height: calc(100% + 12px); transform: rotate(-4deg); }"
     },
     {
-      "name": "Section Placard",
-      "kind": "nav",
-      "refersTo": null,
-      "description": "A section is announced by a struck accent tick and a caption, never by a larger heading. The type scale is reserved for readouts.",
-      "html": "<div class=\"ds-placard\"><span class=\"ds-placard-tick\"></span><span class=\"ds-placard-text\">RIG STATUS</span></div>",
-      "css": ".ds-placard { display: flex; flex-direction: column; } .ds-placard-tick { width: 18px; height: 2px; background: #B473E8; } .ds-placard-text { margin-top: 6px; font-family: sans-serif; font-size: 10px; font-weight: 500; letter-spacing: 1.4px; text-transform: uppercase; color: #9AA1A4; }"
-    },
-    {
-      "name": "Top Bar",
+      "name": "Top Bar (Painted)",
       "kind": "nav",
       "refersTo": "top-bar",
-      "description": "A 48dp opaque header. The section accent appears only as a 6dp lamp beside the title, never as a full-bleed fill.",
-      "html": "<header class=\"ds-topbar\"><button class=\"ds-topbar-back\" aria-label=\"Back\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M19 12H5M12 19l-7-7 7-7\"/></svg></button><span class=\"ds-topbar-lamp\"></span><span class=\"ds-topbar-titles\"><span class=\"ds-topbar-title\">SESSION HISTORY</span><span class=\"ds-topbar-sub\">Hungaroring</span></span></header>",
-      "css": ".ds-topbar { display: flex; align-items: center; height: 48px; padding-right: 12px; background: #14171A; border-radius: 0; } .ds-topbar-back { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; background: none; border: none; color: #F2F4F3; cursor: pointer; } .ds-topbar-back:focus-visible { outline: 2px solid #F2F4F3; outline-offset: -2px; } .ds-topbar-lamp { width: 6px; height: 6px; border-radius: 50%; background: #B473E8; } .ds-topbar-titles { display: flex; flex-direction: column; margin-left: 10px; } .ds-topbar-title { font-family: sans-serif; font-size: 12px; font-weight: 500; letter-spacing: 1.68px; text-transform: uppercase; color: #F2F4F3; } .ds-topbar-sub { font-family: sans-serif; font-size: 11px; color: #9AA1A4; }"
+      "description": "64dp header painted in the world's chrome, back button tile and title.",
+      "html": "<header class=\"ds-bar\"><button class=\"ds-bar-back\" aria-label=\"Back\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\"><path d=\"M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z\" fill=\"#FFFFFF\"/></svg></button><div class=\"ds-bar-title\">Theme</div></header>",
+      "css": ".ds-bar { display: flex; align-items: center; height: 64px; background: #8C0F17; padding: 0 12px 0 8px; gap: 8px; font-family: Archivo, sans-serif; } .ds-bar-back { width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.14); display: grid; place-items: center; margin: 4px; cursor: pointer; } .ds-bar-back:hover { background: rgba(255,255,255,0.22); } .ds-bar-back:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; } .ds-bar-back:active { transform: scale(0.92); } .ds-bar-title { color: #FFFFFF; font-size: 21px; font-weight: 800; letter-spacing: -0.2px; }"
     },
     {
-      "name": "VOID Stamp",
-      "kind": "custom",
-      "refersTo": "void-stamp",
-      "description": "The mark on a discarded run. Outlined, not filled - it reads as something applied on top of the row, like a scrutineering sticker. The session stays; it stops counting.",
-      "html": "<span class=\"ds-void\">VOID</span>",
-      "css": ".ds-void { display: inline-block; border: 1px solid #E5453A; border-radius: 0; padding: 1px 5px; font-family: sans-serif; font-size: 10px; font-weight: 500; letter-spacing: 1.4px; color: #E5453A; }"
+      "name": "Tab Bar (Docked Stripe)",
+      "kind": "nav",
+      "refersTo": "tab-bar",
+      "description": "Docked full-width tabs; the selected tab marked by a 3dp action-colour bar across its top edge.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab ds-tab-on\" href=\"#\">Drive</a><a class=\"ds-tab\" href=\"#\">History</a><a class=\"ds-tab\" href=\"#\">Garage</a><a class=\"ds-tab\" href=\"#\">Profile</a></nav>",
+      "css": ".ds-tabs { display: flex; height: 64px; background: #251214; border-top: 1px solid #3D2326; font-family: Archivo, sans-serif; } .ds-tab { flex: 1; display: grid; place-items: center; color: #D2BDBF; font-size: 12px; font-weight: 500; text-decoration: none; position: relative; } .ds-tab:hover { color: #F7F1F1; } .ds-tab:focus-visible { outline: 2px solid #F7F1F1; outline-offset: -2px; } .ds-tab:active { background: #361C1F; } .ds-tab-on { color: #F7F1F1; font-weight: 700; } .ds-tab-on::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #D3121D; }"
     },
     {
-      "name": "Data Gate - Loading",
+      "name": "Status Pill (on chrome)",
+      "kind": "chip",
+      "refersTo": "status-pill-on-chrome",
+      "description": "Rig status on painted chrome: plate-white pill, plate ink, a lamp in the gain or fault colour.",
+      "html": "<div class=\"ds-chrome\"><span class=\"ds-pill\"><i></i>No signal</span></div>",
+      "css": ".ds-chrome { background: #8C0F17; padding: 12px; } .ds-pill { display: inline-flex; align-items: center; gap: 6px; background: #F7F5EF; color: #111111; border-radius: 999px; padding: 6px 12px; font-family: Archivo, sans-serif; font-size: 12px; font-weight: 600; } .ds-pill i { width: 8px; height: 8px; border-radius: 50%; background: #D33A3A; }"
+    },
+    {
+      "name": "Hint Box",
       "kind": "custom",
-      "refersTo": null,
-      "description": "Loading is a placard and an unlit bar, never a spinner: a spinner says something is happening, a placard says what.",
-      "html": "<div class=\"ds-gate\"><span class=\"ds-gate-label\">READING</span><div class=\"ds-gate-bar\"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>",
-      "css": ".ds-gate { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px; background: #0A0C0B; } .ds-gate-label { font-family: sans-serif; font-size: 10px; font-weight: 500; letter-spacing: 1.4px; text-transform: uppercase; color: #9AA1A4; } .ds-gate-bar { display: flex; gap: 2px; width: 120px; height: 8px; } .ds-gate-bar i { flex: 1; background: #2A2F31; }"
+      "refersTo": "card",
+      "description": "An explanation opened from an info button or shown once as a closable tip; never a caption line under a control.",
+      "html": "<div class=\"ds-hint\"><span class=\"ds-hint-i\"><svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\"><path d=\"M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z\" fill=\"#111111\"/></svg></span><p>Sunlight pushes the theme you picked toward black or white so it reads in direct sun.</p><button class=\"ds-hint-x\" aria-label=\"Close\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\"><path d=\"M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z\" fill=\"#D2BDBF\"/></svg></button></div>",
+      "css": ".ds-hint { display: flex; align-items: flex-start; gap: 12px; background: #361C1F; border-radius: 6px; padding: 12px 4px 12px 12px; font-family: Archivo, sans-serif; } .ds-hint-i { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #F7F5EF; display: grid; place-items: center; } .ds-hint p { flex: 1; margin: 4px 0 0; color: #F7F1F1; font-size: 14px; line-height: 20px; } .ds-hint-x { flex: none; width: 48px; height: 48px; border: none; background: none; display: grid; place-items: center; cursor: pointer; } .ds-hint-x:hover { opacity: 0.8; } .ds-hint-x:focus-visible { outline: 2px solid #F7F1F1; } .ds-hint-x:active { transform: scale(0.92); }"
     }
   ],
   "narrative": {
-    "northStar": "The Blackout Dash",
-    "overview": "TrackPro's surfaces are a purpose-built instrument panel in the AiM / MoTeC / Racelogic lineage: an unlit ground that says nothing until it has something to say, luminous markings rather than coloured decoration, and numerals that are the largest thing in any frame. The reference is real racing hardware plus motorsport print and livery. It is explicitly not a sim-racing skin and not a premium consumer fitness app; fake carbon, elevated cards, and glossy hero imagery are the two failure modes this world sits between.\n\nThe panel has no cards. Containment comes from two things only: a field ground one step lighter than the panel, and a 1dp milled bezel hairline. Nothing carries a radius, nothing casts a shadow, nothing floats. Density is high on parked surfaces and brutally sparse on the two driving surfaces, where the panel collapses to one number plus a segmented bar.\n\nThe world has one accent, not a palette of brand colours: purple is session best because that is the sport's own timing convention, and the Material bridge fills primary/secondary/tertiary with the same value rather than inventing two more. Severity colour is borrowed from timing gear, not designed: green personal best, amber down on your own time, red genuine fault only.",
+    "northStar": "The Livery Rack",
+    "overview": "**Creative North Star: \"The Livery Rack\"**\n\nTrackPro is one working lap timer that the driver repaints like a car. Settings › Theme holds five automotive worlds, each with its variants, 23 palettes in all, and every one of them fills the same 27 colour roles, the same six type roles at the same sizes, and the same layout. A world lends a screen only four things: its palette, its type, its density of rules and corners, and one signature move, the way the key figure is set. It never moves a control, renames a destination, or changes what a screen shows. A driver who learns the app in one world can drive it in any other blind.\n\nThe five worlds are drawn from real paperwork and paint around a car. **Versenyszínek** (Racing colours, `racing/*`) paints the chrome in a nation's international racing colour and sets the key number black on a white racing plate; variants Italy (the default), Britain, France, Germany, Belgium, Netherlands, Japan and Hungary. **Időmérő lap** (Timing sheet, `sheet/*`) is the club timekeeper's printout: paper and ink, ruled rows, typewriter figures, the best time ringed in red pen; variants Original, Yellow copy, Pink copy and Night print. **Fékpadlap** (Dyno sheet, `dyno/*`) is the dyno run printout: deep chrome over a white printout, the peak value boxed; variants Green grid, Blue grid, Thermal paper and Night cell. **Szerelési kézikönyv** (Workshop manual, `manual/*`) is the workshop manual: paper, heavy ink rules, ink-ringed callout discs and a coloured cover band; variants Orange cover, Blue cover and Workshop (dark). **A megszokott** (The usual, `usual/*`) is graphite raised cards and one accent, played straight; variants Orange, Blue, Purple and Teal.\n\nNone of them is a costume of a dashboard. The two driving surfaces (the track and drag HUDs) keep the at-speed legibility tax in every world: the key number largest, maximum contrast, no texture behind it. The sunlight switch pushes whichever world is active toward black or white rather than swapping to another world.",
     "keyCharacteristics": [
-      "Unlit blackout ground; markings are luminous, never decorative.",
-      "Zero radius everywhere; square is a law with two named exceptions.",
-      "No shadows, no elevation, no translucency - depth is ground steps plus hairlines.",
-      "One segmented bar language; no gradients, no smooth fills.",
-      "Tabular numerals at every size, tracking scaled with size.",
-      "Two luminances of one face (Night / Day), not a light/dark pair."
+      "Five worlds, 23 variants, one role list: screens read roles, never a world.",
+      "A world lends palette, type, density and one signature move; layout and controls never change.",
+      "One filled action per screen; colour on a control means \"press here\".",
+      "Timing colours are fixed across every world: green gain, amber loss, red only for a fault.",
+      "Tabular lining figures everywhere, so running timers never jitter.",
+      "Explanations open from an info button or a closable tip, never as caption lines under controls."
     ],
     "rules": [
-      { "name": "The Two Luminances Rule", "body": "Night and Day are one face at two brightnesses, not a light/dark pair. Day drops the ground to true black and drives every marking harder, because against direct glare the limiting factor is marking-to-ground difference, not page brightness. Never author a light surface: if you find yourself picking a dark foreground on a pale ground, you have left the world.", "section": "colors" },
-      { "name": "The One Accent Rule", "body": "The palette has exactly one accent. Material needs three slots filled and all three take the same value. A new brand colour is not a design decision available to a new screen.", "section": "colors" },
-      { "name": "The Convention Rule", "body": "Severity colour is the sport's, not ours: purple session best, green personal best, amber down on your own time, red genuine fault. Red never means \"slower\".", "section": "colors" },
-      { "name": "The Fault Is Never Dimmer Rule", "body": "A fault state is drawn at least as bright as its healthy state. NO SIGNAL takes deltaBad minimum, never textFaint.", "section": "colors" },
-      { "name": "The Tabular Rule", "body": "Every type token carries tnum, lnum. Without fixed advances a running lap timer physically shifts left and right as digits change - the number dances while the driver is reading it. Tabular figures are enforced at the token, so no call site can opt out by accident.", "section": "typography" },
-      { "name": "The atSize Rule", "body": "Never resize a style with copy(fontSize = ...). Use TextStyle.atSize(), which scales leading and tracking by the same ratio. Display Numeric's -2.2sp is correct at 56sp; carried unchanged to 15sp it is roughly -15% per character and glyphs physically overlap.", "section": "typography" },
-      { "name": "The Value Leads Rule", "body": "A number is never centred under a heading. The value is read first and identified second, so the readout leads and its placard caption follows beneath it, uppercased and dim.", "section": "typography" },
-      { "name": "The Placard Rule", "body": "All caps for labels, captions, section titles, status words, and control labels - uppercasing happens at the call site, not in the token. The type scale is reserved for readouts; a section never announces itself with a larger heading.", "section": "typography" },
-      { "name": "The Full-Bleed Rule", "body": "Panel apertures touch the screen edge. Do not inset a group in a margin to make it look like a card; the hairline is the boundary.", "section": "layout" },
-      { "name": "The Flat Panel Rule", "body": "No shadow, no elevation, no blur, no translucency. If a surface needs to separate from what is under it, change its ground or draw a bezel.", "section": "elevation" }
+      {
+        "name": "The Role, Not World Rule",
+        "body": "Screens read the 27 roles in `TrackProColorScheme` and never branch on a variant's hex. The only per-world code lives in the component layer (`paddockCard`, `KeyFigure`, `AppTopBar`, `DashTabBar`, `SectionSwitch`, `IconCircle`, `HintBox`, `ToggleChip`), and it branches on the world's treatment, not on a colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Timing Ink Rule",
+        "body": "Green is gain, amber is loss, red is a fault and nothing else. A slower lap is never red. On a plate or a peak box the state colour is moved toward the plate's ink until it reads at 4.5:1 (`readableOn`), so a delta keeps its meaning on white in the sun.",
+        "section": "colors"
+      },
+      {
+        "name": "The Checked Table Rule",
+        "body": "A palette ships only when `palettes.py check` passes: body text 7:1 on ground and card, muted and faint text 4.5:1, the key figure 7:1 on its plate, button and bar labels 4.5:1, state inks 4.5:1 on the card, traces and quiet icons 3:1, an action 3:1 against the ground.",
+        "section": "colors"
+      },
+      {
+        "name": "The Printed Form Rule",
+        "body": "Racing, sheet, dyno and manual set section titles, stat captions, key-figure captions and primary button labels in capitals (`capsHeadings`): section titles as a bold label in Ink Muted tracked +1.2sp, key-figure captions semibold tracked +1.0sp. The usual world keeps sentence case. Capitals mark a section's own name or a value's caption; they are never a decorative line above a heading.",
+        "section": "typography"
+      },
+      {
+        "name": "The Still Timer Rule",
+        "body": "Figures are always tabular and lining. A running timer whose digits change width physically shifts as it counts.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Paint Rule",
+        "body": "Racing, sheet, dyno and manual draw their primary button and cards as paint or ink, flat. A drop shadow outside the usual world is a defect.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Sunlight Rule",
+        "body": "The sunlight switch pushes the active world, not a different one: dark grounds drop to black, paper goes to white, the card moves 45% and raised 25% toward it, muted text 75% and faint text 60% toward the primary ink, rules 35% and the major grid 25% toward ink; hairlines thicken from 1dp to 1.5dp and the sheet's top rule from 2dp to 3dp. Accents, chrome and plates keep their colour so the world stays recognisable.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Grid Paper Rule",
+        "body": "Only the dyno world draws a grid in both directions under a plot, and only under a plot: never behind a key figure, a card or a HUD number.",
+        "section": "components"
+      }
     ],
     "dos": [
-      "Do draw every new value as a real readout: a placard cap in Label, uppercased and dim, over a value in the numeral face. Instrument and Readout are the containers.",
-      "Do use TextStyle.atSize() for every resize, so tracking and leading scale with the size.",
-      "Do keep corners at 0dp. The only radii in the system are 6dp status lamps and <=2dp bar caps.",
-      "Do negate a lower-is-better value before handing it to SegmentBar - positive fills right and means better, always.",
-      "Do damp every live value and give every trend mark a hysteresis threshold. GPS is noisy and a snapping number is a lie about how confidently the value is known.",
-      "Do gate every data surface through DataGate with a real LoadState. Four states, four branches.",
-      "Do draw disabled states rather than hiding them: keep the block, drop the border to the bezel, unlight the strip.",
-      "Do guard destructive-by-omission actions and land them on a summary, and prefer a reversible VOID stamp to a delete.",
-      "Do honour reduced motion through rememberReducedMotion() - swap springs for snap() and transforms for an opacity dip.",
-      "Do reserve haptics for commits. Every-tap haptics train people to ignore haptics.",
-      "Do draw indicators as geometry (Canvas, Box) rather than reaching for a glyph."
+      "Do read colour through the roles (`TrackProTheme.colors.accent`, `.signature`, `.plate`) and shapes through `TrackProShapes`; a screen that compiles against roles works in all 23 variants.",
+      "Do keep the six type roles at their sizes in every world; resize only with `atSize()` so leading and tracking scale with the figure.",
+      "Do give each screen at most one filled action in the action colour; everything else is the world's secondary surface.",
+      "Do colour timing states green for gain (#3DDC84 dark, #1B7A3E paper), amber for loss (#FFB020 dark, #985A00 paper) and red only for a fault (#FF5C5C dark, #B3141E paper).",
+      "Do put an explanation behind an `InfoButton` (`LabelWithHint`, `SectionTitle(hint = …)`) or in a closable `ScreenTip`.",
+      "Do add a variant by editing `shared/themes/palettes.py`, running `python shared/themes/palettes.py emit .` from the repo root (it refuses to write while any contrast check fails), and letting `ThemePaletteTest` confirm the Kotlin palettes, `themes.json` and the contrast floors agree; then port `themes.json` to TrackPro-WEB.",
+      "Do keep 48dp touch targets and the 16dp gutter in every world."
     ],
     "donts": [
-      "Don't add a shadow, an elevation, a blur, or a translucent chrome layer. Depth is a ground step plus a hairline.",
-      "Don't add a radius to a surface, a button, or a chip. Square is the law; lamps and 2dp caps are the only exceptions.",
-      "Don't draw a continuous or gradient-filled bar for a value. Segments, always.",
-      "Don't introduce a second accent or a decorative colour. The palette has one accent and three severity colours, all conventional.",
-      "Don't use red for \"slower\". Red is genuine fault and destruction only; amber is down on your own time.",
-      "Don't render a fault state dimmer than its healthy state.",
-      "Don't use marking-faint below 14sp, or under an alpha. It is documented as large marks only and it does not clear 4.5:1 at any measured combination.",
-      "Don't author a light surface. If a screen needs to be readable in sunlight, take it to Day - true black ground, markings driven harder.",
-      "Don't build a new \"card\". If the answer to containment is a box with a radius and a shadow, the answer is wrong for this world.",
-      "Don't resize a type token with copy(fontSize = ...).",
-      "Don't put the display numeral face on a small control. Below ~20sp the numeral face is a display face pretending to be a label; use Title Large."
+      "Don't let a world move a control, add or remove a destination, or change what a screen shows; a world lends only palette, type, density and its one signature move.",
+      "Don't write helper sub-lines or caption paragraphs under controls; the explanation opens from an info button or a closable tip.",
+      "Don't colour a slower lap or a pending state red; red is reserved for a genuine fault and destructive actions.",
+      "Don't edit `ThemePalettes.kt` or `themes.json` by hand; both are generated from `palettes.py`.",
+      "Don't draw a drop shadow or glow outside the usual world; racing, sheet, dyno and manual are flat paint and ink.",
+      "Don't put a texture, grid or image behind the key number on the track and drag HUDs.",
+      "Don't branch a screen on a variant or a hex value; branch only on the world's treatment inside the shared components.",
+      "Don't set figures in proportional digits."
     ]
   }
 }

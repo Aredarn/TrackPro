@@ -42,10 +42,10 @@ fun StatCell(
         StatCellSize.Large -> 20.sp
     }
     Column(horizontalAlignment = horizontalAlignment, modifier = modifier) {
-        Text(text = label, style = TrackProType.label, color = TrackProTheme.colors.markingDim, maxLines = 1)
+        Text(text = worldCaps(label), style = TrackProType.label, color = TrackProTheme.colors.markingDim, maxLines = 1)
         Spacer(Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(text = value, style = TrackProType.statValue.atSize(valueSize), color = valueColor, maxLines = 1)
+            FitText(text = value, style = TrackProType.statValue.atSize(valueSize), color = valueColor, modifier = Modifier.weight(1f, fill = false))
             if (unit != null) {
                 Text(
                     text = unit,

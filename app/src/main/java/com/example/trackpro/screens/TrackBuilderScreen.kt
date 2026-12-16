@@ -424,7 +424,7 @@ fun MapLibreBuilderView(
             MapView(ctx).apply {
                 getMapAsync { map ->
                     mapLibreMap = map
-                    map.setStyle("https://tiles.openfreemap.org/styles/dark")
+                    map.setStyle(DataVizColors.mapStyleUrl)
 
                     map.addOnMapClickListener { latLng ->
                         onMapTap(latLng)

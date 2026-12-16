@@ -451,7 +451,7 @@ fun TrackStaticMapView(
                 mv.onCreate(null)
                 mv.getMapAsync { map ->
                     mapRef = map
-                    map.setStyle("https://tiles.openfreemap.org/styles/dark") { style ->
+                    map.setStyle(DataVizColors.mapStyleUrl) { style ->
                         map.uiSettings.setAllGesturesEnabled(true)
                         map.uiSettings.isCompassEnabled = false
                         map.uiSettings.isLogoEnabled = false

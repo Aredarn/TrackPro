@@ -560,7 +560,6 @@ private fun IdlePanel(
     Spacer(Modifier.height(Spacing.lg))
     DashAction(
         label = stringResource(R.string.mapping_start),
-        detail = stringResource(R.string.mapping_start_detail),
         onClick = onStart,
         enabled = ui.state == MappingState.Idle,
         primary = true,
