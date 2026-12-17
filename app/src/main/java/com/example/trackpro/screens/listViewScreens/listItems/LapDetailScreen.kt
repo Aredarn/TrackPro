@@ -416,7 +416,8 @@ fun LapHeatmapMapView(
                     mapViewRef.value = map
                     // Gestures ENABLED for research/zoom
                     map.uiSettings.setAllGesturesEnabled(true)
-                    map.setStyle("https://tiles.openfreemap.org/styles/dark") { style ->
+                    map.uiSettings.setAttributionTintColor(DataVizColors.attributionTint)
+                    map.setStyle(DataVizColors.mapStyleUrl) { style ->
                         styleRef.value = style
                         drawAllLayers(style, primaryGps, compareGps, heatmapMode)
                         if (primaryGps.isNotEmpty()) {

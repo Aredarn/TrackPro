@@ -2,12 +2,15 @@ package com.example.trackpro.online
 
 import com.example.trackpro.dao.LapSpeedSample
 import com.example.trackpro.dao.SyncDao
+import com.example.trackpro.dataClasses.DerivedData
 import com.example.trackpro.dataClasses.DragPublication
+import com.example.trackpro.dataClasses.LapInfoData
 import com.example.trackpro.dataClasses.LapTimeData
 import com.example.trackpro.dataClasses.RawGPSData
 import com.example.trackpro.dataClasses.RemoteLink
 import com.example.trackpro.dataClasses.SectorTimeData
 import com.example.trackpro.dataClasses.SessionData
+import com.example.trackpro.dataClasses.SmoothedGPSData
 import com.example.trackpro.dataClasses.TrackCoordinatesData
 import com.example.trackpro.dataClasses.TrackMainData
 import com.example.trackpro.dataClasses.TrackPublication
@@ -228,7 +231,46 @@ class FakeSyncDao : SyncDao {
     override suspend fun deleteSession(sessionId: Long) {
         val lapIds = laps.filter { it.sessionid == sessionId }.map { it.id }.toSet()
         sectors.removeAll { it.lapid in lapIds }
+        lapPoints.removeAll { it.lapid in lapIds }
         laps.removeAll { it.sessionid == sessionId }
+        rawGps.removeAll { it.sessionid == sessionId }
+        smoothedGps.removeAll { it.sessionid == sessionId }
+        derived.removeAll { it.sessionid.toLong() == sessionId }
+        publishedDrags -= sessionId
         sessions.removeAll { it.id == sessionId }
+    }
+
+    // ── Full backup ──
+    val lapPoints = mutableListOf<LapInfoData>()
+    val smoothedGps = mutableListOf<SmoothedGPSData>()
+    val derived = mutableListOf<DerivedData>()
+
+    override suspend fun getFinishedSessions() = sessions.filter { it.endTime != null }.sortedBy { it.id }
+    override suspend fun getSessionsStartingAt(startTime: Long) = sessions.filter { it.startTime == startTime }
+    override suspend fun getLapPoints(lapIds: List<Long>) =
+        lapPoints.filter { it.lapid in lapIds }.sortedWith(compareBy({ it.lapid }, { it.id }))
+    override suspend fun getRawGpsInOrder(sessionId: Long) = rawGps.filter { it.sessionid == sessionId }.sortedBy { it.id }
+    override suspend fun getSmoothedGps(sessionId: Long) = smoothedGps.filter { it.sessionid == sessionId }.sortedBy { it.id }
+    override suspend fun getDerived(sessionId: Int) = derived.filter { it.sessionid == sessionId }.sortedBy { it.id }
+    override suspend fun isDragPublished(sessionId: Long) = sessionId in publishedDrags
+    override suspend fun hasAnyGps(sessionId: Long): Boolean {
+        val lapIds = laps.filter { it.sessionid == sessionId }.map { it.id }.toSet()
+        return rawGps.any { it.sessionid == sessionId } || lapPoints.any { it.lapid in lapIds }
+    }
+    override suspend fun insertLapPoints(points: List<LapInfoData>) {
+        var next = (lapPoints.maxOfOrNull { it.id } ?: 0L) + 1
+        points.forEach { lapPoints += it.copy(id = next++) }
+    }
+    override suspend fun insertRawGps(fixes: List<RawGPSData>) {
+        var next = (rawGps.maxOfOrNull { it.id } ?: 0L) + 1
+        fixes.forEach { rawGps += it.copy(id = next++) }
+    }
+    override suspend fun insertSmoothedGps(fixes: List<SmoothedGPSData>) {
+        var next = (smoothedGps.maxOfOrNull { it.id } ?: 0L) + 1
+        fixes.forEach { smoothedGps += it.copy(id = next++) }
+    }
+    override suspend fun insertDerived(rows: List<DerivedData>) {
+        var next = (derived.maxOfOrNull { it.id } ?: 0) + 1
+        rows.forEach { derived += it.copy(id = next++) }
     }
 }

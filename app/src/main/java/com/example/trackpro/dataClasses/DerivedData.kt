@@ -3,6 +3,7 @@ package com.example.trackpro.dataClasses
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 
 @Entity(tableName = "derived_data",
@@ -14,6 +15,7 @@ import androidx.room.PrimaryKey
 )],
         indices = [Index("sessionid")])
 
+@Serializable
 data class DerivedData(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val sessionid: Int, // Links to the session that produced this data

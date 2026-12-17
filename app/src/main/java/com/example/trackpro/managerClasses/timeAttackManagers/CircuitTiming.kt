@@ -25,7 +25,15 @@ enum class DeltaReference {
  * A lap to measure against: its time, and its progress as (distance into the lap in metres,
  * elapsed ms), which is what the live delta interpolates along.
  */
-data class ReferenceLap(val lapMs: Long, val trace: List<Pair<Double, Long>>)
+data class ReferenceLap(
+    val lapMs: Long,
+    val trace: List<Pair<Double, Long>>,
+    /**
+     * Where the car was at each [trace] entry, same length and order, or empty when it is not
+     * known. Timing never reads it; the driving coach uses it to follow the line.
+     */
+    val path: List<com.example.trackpro.dataClasses.LatLonOffset> = emptyList()
+)
 
 /**
  * Circuit lap timing: laps, sectors, and a live delta.

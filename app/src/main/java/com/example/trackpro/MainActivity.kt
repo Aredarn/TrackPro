@@ -1,6 +1,8 @@
 package com.example.trackpro
 
 import com.example.trackpro.extrasForUI.TrackProTheme
+import com.example.trackpro.screens.settings.ThemeScreen
+import com.example.trackpro.theme.ThemeId
 import com.example.trackpro.components.Bezel
 import com.example.trackpro.components.DashAction
 import com.example.trackpro.components.Instrument
@@ -99,9 +101,19 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.trackpro.managerClasses.ESPDatabase
+import com.example.trackpro.managerClasses.InterruptedSessions
 import com.example.trackpro.managerClasses.TrackSeeder
 import com.example.trackpro.managerClasses.gpsDataManagers.ESPTcpClient
 import com.example.trackpro.managerClasses.gpsDataManagers.BluetoothClassicClient
+import com.example.trackpro.managerClasses.gpsDataManagers.BluetoothMappingClient
+import com.example.trackpro.managerClasses.RecordingService
+import com.example.trackpro.mapping.ForegroundHold
+import com.example.trackpro.mapping.GpsLinkArbiter
+import com.example.trackpro.mapping.MappingLink
+import com.example.trackpro.mapping.MappingRecorder
+import com.example.trackpro.mapping.MappingSessionController
+import com.example.trackpro.mapping.MappingStartError
+import com.example.trackpro.screens.mapping.MappingScreen
 import com.example.trackpro.managerClasses.JsonReader
 import com.example.trackpro.managerClasses.SessionManager
 import com.example.trackpro.online.OnlineServices
@@ -208,6 +220,49 @@ class TrackProApp : Application() {
         BluetoothClassicClient(this)
     }
 
+    /** The same Bluetooth link in track-mapping mode. Never started alongside [bluetoothClassicClient]. */
+    val bluetoothMappingClient: BluetoothMappingClient by lazy { BluetoothMappingClient(this) }
+
+    /**
+     * The one mapping session, owned here so it survives leaving its screen. It takes the
+     * Bluetooth link from the normal GPS provider while it records and hands it back afterwards.
+     */
+    val mappingController: MappingSessionController by lazy {
+        val client = bluetoothMappingClient
+        MappingSessionController(
+            link = object : MappingLink {
+                override val fixes = client.fixes
+                override val health = client.health
+                override val connected = client.connectionStatus
+                override val lastFailure = client.lastFailure
+                override val overflowed = client.overflowed
+                override fun start() = client.start()
+                override fun stop() = client.stop()
+            },
+            // Its own scope: writing 25 fixes a second has no business on the main thread.
+            recorder = MappingRecorder(
+                dao = database.mappingDao(),
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            ),
+            arbiter = object : GpsLinkArbiter {
+                override fun pause() = gpsManager.stopActiveProvider()
+                override fun resume() = gpsManager.startActiveProvider()
+            },
+            foreground = object : ForegroundHold {
+                // Always the ESP32, whatever source the lap timer is set to.
+                override fun acquire() = RecordingService.acquire(this@TrackProApp, "mapping", phoneGps = false)
+                override fun release() = RecordingService.release(this@TrackProApp, "mapping")
+            },
+            precondition = {
+                when {
+                    !client.hasBluetoothPermission() -> MappingStartError.NO_PERMISSION
+                    selectedBtDeviceMac.value == null -> MappingStartError.NO_DEVICE
+                    else -> null
+                }
+            }
+        )
+    }
+
     val phoneGpsProvider: PhoneGpsProvider by lazy {
         PhoneGpsProvider(this)
     }
@@ -263,7 +318,17 @@ class TrackProApp : Application() {
         useDarkTheme.value = enabled
     }
 
-    // Paddock night's high-contrast variant, for a phone on a mount in direct sun.
+    // The active theme: one of five worlds and its variant, stored as "world/variant". An
+    // unknown or missing value (a fresh install, or a variant that no longer exists) falls back
+    // to the default racing colours.
+    val themeId by lazy { MutableStateFlow(ThemeId.parse(themePrefs.getString("theme", null)) ?: ThemeId.Default) }
+
+    fun setTheme(id: ThemeId) {
+        themePrefs.edit().putString("theme", id.key).apply()
+        themeId.value = id
+    }
+
+    // The active theme pushed for direct sun, whichever world it is.
     // A separate key: the old dark/light value meant something else and is not carried over.
     val useSunlightContrast by lazy { MutableStateFlow(themePrefs.getBoolean("sunlight_contrast", false)) }
 
@@ -311,6 +376,24 @@ class TrackProApp : Application() {
         useMetricUnits.value = enabled
     }
 
+    private val coachPrefs by lazy { getSharedPreferences("coach_prefs", MODE_PRIVATE) }
+
+    /** Spoken brake calls and line tips. Off until chosen: a voice mid-corner is a surprise. */
+    val coachVoice by lazy { MutableStateFlow(coachPrefs.getBoolean("voice", false)) }
+
+    /** The coach's line and brake zones over the map. */
+    val coachMap by lazy { MutableStateFlow(coachPrefs.getBoolean("map", true)) }
+
+    fun setCoachVoice(enabled: Boolean) {
+        coachPrefs.edit().putBoolean("voice", enabled).apply()
+        coachVoice.value = enabled
+    }
+
+    fun setCoachMap(enabled: Boolean) {
+        coachPrefs.edit().putBoolean("map", enabled).apply()
+        coachMap.value = enabled
+    }
+
     val gpsManager: GpsManager by lazy {
         GpsManager(
             wifiProvider = espTcpClient,
@@ -332,9 +415,17 @@ class TrackProApp : Application() {
         // Start the active provider immediately at app launch
         gpsManager.startActiveProvider()
 
+        // Taken before anything can start recording: every session that is still open and
+        // started before this moment belongs to a process that died mid-recording.
+        val processStartedAt = System.currentTimeMillis()
+
         // Sync bundled premade tracks on every launch (not just first install) so existing
         // users pick up newly-added ones too; name-deduped, so this is always safe to re-run.
         applicationScope.launch(Dispatchers.IO) {
+            // Before the sync below, so a session cut off last time is posted with this one.
+            runCatching { InterruptedSessions(database).closeAll(startedBefore = processStartedAt) }
+                .onFailure { Log.e("TrackProApp", "Could not close interrupted sessions", it) }
+
             TrackSeeder.syncPremadeTracks(this@TrackProApp, database)
             // No default car any more. The seeder re-added a Lexus IS200 on every launch, so a
             // driver could never delete it, and with the garage backed up to an account it
@@ -428,7 +519,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val sunlight by (application as TrackProApp).useSunlightContrast.collectAsState()
-            TrackProTheme(sunlight = sunlight) {
+            val themeId by (application as TrackProApp).themeId.collectAsState()
+            TrackProTheme(theme = themeId, sunlight = sunlight) {
                 val navController = rememberNavController()
                 val backStack by navController.currentBackStackEntryAsState()
                 val currentRoute = backStack?.destination?.route
@@ -516,7 +608,15 @@ class MainActivity : ComponentActivity() {
                     composable("esptest") {
                         ESPConnectionTestScreen(
                             onNavigateToSettings = { navController.navigate("settings") },
+                            onOpenMapping = { navController.navigate("mapping") },
                             onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable("mapping") {
+                        MappingScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpenSettings = { navController.navigate("settings") },
+                            onRequestBluetoothPermission = { requestBluetoothPermissionIfNeeded() }
                         )
                     }
                     composable(
@@ -586,8 +686,12 @@ class MainActivity : ComponentActivity() {
                     composable(route = "settings") {
                         SettingsScreen(
                             onBack = { navController.popBackStack() },
-                            onRequestBluetoothPermission = { requestBluetoothPermissionIfNeeded() }
+                            onRequestBluetoothPermission = { requestBluetoothPermissionIfNeeded() },
+                            onOpenTheme = { navController.navigate("settings/theme") }
                         )
+                    }
+                    composable("settings/theme") {
+                        ThemeScreen(onBack = { navController.popBackStack() })
                     }
                     composable("lap_detail/{sessionId}/{lapId}") { backStackEntry ->
                         LapDetailScreen(

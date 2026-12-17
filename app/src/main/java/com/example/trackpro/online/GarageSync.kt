@@ -301,9 +301,10 @@ internal fun VehicleResponse.applyTo(local: VehicleInformationData?) = VehicleIn
     model = model,
     year = year,
     engineType = engineType,
-    horsepower = horsepower,
+    // The local row keeps 0 for "not known", as the car form does.
+    horsepower = horsepower ?: 0,
     torque = torque,
-    weight = weight,
+    weight = weight ?: 0.0,
     topSpeed = topSpeed,
     acceleration = acceleration,
     drivetrain = drivetrain,

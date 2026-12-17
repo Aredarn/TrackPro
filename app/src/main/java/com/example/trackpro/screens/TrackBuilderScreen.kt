@@ -19,11 +19,28 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import com.example.trackpro.components.trackTypeLabel
+import com.example.trackpro.components.localizedCountry
+import com.example.trackpro.components.pressable
+import com.example.trackpro.components.paddockCard
+import com.example.trackpro.components.SectionSwitch
+import com.example.trackpro.components.IconCircle
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,6 +82,7 @@ import com.example.trackpro.theme.Spacing
 import com.example.trackpro.theme.TrackProShapes
 import com.example.trackpro.theme.TrackProType
 import com.example.trackpro.managerClasses.ESPDatabase
+import com.example.trackpro.managerClasses.timeAttackManagers.TrackGeometry
 import com.example.trackpro.managerClasses.utilities.RoadRouter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -105,11 +123,11 @@ fun TrackBuilderScreen(
     var builderType by remember { mutableIntStateOf(0) } // 0: Live GPS, 1: Manual Map
 
     // --- Manual-mode routing state ---
-    // waypoints are the points the user actually tapped; routedLegs[i] is the road-following
+    // waypoints are the points the user actually tapped; routedLegs[i] holds the road-following
     // polyline from waypoints[i] to waypoints[i+1], excluding its start point so the legs
     // concatenate without duplicating shared points. gpsPointsList is derived from these.
     val waypoints = remember { mutableStateListOf<LatLonOffset>() }
-    val routedLegs = remember { mutableStateListOf<List<LatLonOffset>>() }
+    val routedLegs = remember { mutableStateListOf<RoadRouter.RouteResult>() }
     // Waypoint indices marked as sector boundaries. Stored against waypoints rather than
     // against gpsPointsList because the latter is rebuilt from scratch on every new leg.
     val sectorWaypoints = remember { mutableStateListOf<Int>() }
@@ -120,38 +138,14 @@ fun TrackBuilderScreen(
         gpsPointsList.clear()
         if (waypoints.isEmpty()) return
 
-        fun sectorIdxFor(waypointIdx: Int): Int? =
-            sectorWaypoints.indexOf(waypointIdx).takeIf { it >= 0 }
-
-        val first = waypoints[0]
-        val firstSector = sectorIdxFor(0)
-        gpsPointsList.add(
-            TrackCoordinatesData(
-                trackId = 0L,
-                latitude = first.lat,
-                longitude = first.lon,
-                altitude = null,
-                isSectorPoint = firstSector != null,
-                sectorIndex = firstSector
+        // A tap is only as good as the finger that made it, and the start gate belongs on the road.
+        gpsPointsList.addAll(
+            TrackGeometry.buildManualPath(
+                start = routedLegs.firstOrNull()?.snappedFrom ?: waypoints[0],
+                legs = routedLegs.map { it.points },
+                sectorWaypoints = sectorWaypoints
             )
         )
-
-        routedLegs.forEachIndexed { legIdx, leg ->
-            val endWaypointIdx = legIdx + 1
-            leg.forEachIndexed { i, point ->
-                val sector = if (i == leg.lastIndex) sectorIdxFor(endWaypointIdx) else null
-                gpsPointsList.add(
-                    TrackCoordinatesData(
-                        trackId = 0L,
-                        latitude = point.lat,
-                        longitude = point.lon,
-                        altitude = null,
-                        isSectorPoint = sector != null,
-                        sectorIndex = sector
-                    )
-                )
-            }
-        }
     }
 
     fun markSector() {
@@ -184,70 +178,185 @@ fun TrackBuilderScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(TrackProTheme.colors.bgDeep)) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            AppTopBar(title = stringResource(R.string.builder_title), accent = TrackProTheme.colors.accent, onBack = onBack)
+    // What to do once the driver has named the track: a save or a recording that was asked
+    // for before there was a name. Naming is a step on the way, not a dead end.
+    var afterNaming by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-            Column(modifier = Modifier.padding(Spacing.md)) {
-                TrackInfoCard(trackName, countryName, trackMode) { showInfoDialog = true }
-                Spacer(modifier = Modifier.height(Spacing.md))
-                ModeToggle(builderType) { newMode ->
-                    if (newMode != builderType) {
-                        // The two modes build gpsPointsList in incompatible ways (live appends
-                        // raw GPS fixes; manual derives it from waypoints + routed legs), so
-                        // carrying either one's state across a switch would produce a mangled
-                        // path - reset the in-progress track instead.
-                        builderType = newMode
-                        gpsPointsList.clear()
-                        waypoints.clear()
-                        routedLegs.clear()
-                        sectorWaypoints.clear()
-                        sectorCount = 0
-                        lastLegFellBack = false
-                    }
+    fun resetPath() {
+        gpsPointsList.clear()
+        waypoints.clear()
+        routedLegs.clear()
+        sectorWaypoints.clear()
+        sectorCount = 0
+        lastLegFellBack = false
+    }
+
+    fun startLiveRecording() {
+        coroutineScope.launch {
+            resetPath()
+            trackID = startTrackBuilder(database, trackName, countryName, trackMode)
+            isLiveRecording = true
+        }
+    }
+
+    fun stopAndSaveLive() {
+        // Stop recording immediately (synchronously, before the save coroutine even launches)
+        // so the GPS-update effect above stops appending to gpsPointsList while it is read and
+        // persisted below - otherwise Room can be iterating the list to build the insert at
+        // the same moment new points are still being added to it, which aborts the whole
+        // transaction and saves nothing.
+        isLiveRecording = false
+        val pointsToSave = TrackGeometry.withStartPoint(gpsPointsList.toList())
+        coroutineScope.launch {
+            database.trackCoordinatesDao().insertTrackPart(pointsToSave)
+            endTrackBuilder(context, trackID, trackMode == "Circuit")
+            onBack()
+        }
+    }
+
+    fun saveManual() {
+        coroutineScope.launch {
+            val id = startTrackBuilder(database, trackName, countryName, trackMode)
+            database.trackCoordinatesDao().insertTrackPart(
+                TrackGeometry.withStartPoint(gpsPointsList).map { it.copy(trackId = id) }
+            )
+            endTrackBuilder(context, id, trackMode == "Circuit")
+            onBack()
+        }
+    }
+
+    /** Runs [action] now if the track has a name, or after the driver gives it one. */
+    fun withName(action: () -> Unit) {
+        if (trackName.isNotBlank()) action() else {
+            afterNaming = action
+            showInfoDialog = true
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().background(TrackProTheme.colors.bgDeep)) {
+        AppTopBar(title = stringResource(R.string.builder_title), accent = TrackProTheme.colors.accent, onBack = onBack)
+
+        // How the track is made belongs with the title, not in the middle of the work: it is
+        // chosen once, and the map below needs the room.
+        SectionSwitch(
+            options = listOf(0 to stringResource(R.string.builder_live_gps), 1 to stringResource(R.string.builder_mode_draw)),
+            selected = builderType,
+            onSelect = { newMode ->
+                if (newMode != builderType && !isLiveRecording) {
+                    // The two modes build gpsPointsList in incompatible ways (live appends raw
+                    // GPS fixes; manual derives it from waypoints + routed legs), so carrying
+                    // either one's state across a switch would produce a mangled path - reset
+                    // the in-progress track instead.
+                    builderType = newMode
+                    resetPath()
                 }
-                Spacer(modifier = Modifier.height(Spacing.md))
+            },
+        )
 
-                if (builderType == 0) {
-                    LiveControls(
-                        isRecording = isLiveRecording,
-                        onToggle = {
-                            if (!isLiveRecording) {
-                                if (trackName.isEmpty()) {
-                                    showInfoDialog = true
-                                } else {
-                                    coroutineScope.launch {
-                                        gpsPointsList.clear() // Clear old preview
-                                        waypoints.clear()
-                                        routedLegs.clear()
-                                        sectorWaypoints.clear()
-                                        sectorCount = 0
-                                        lastLegFellBack = false
-                                        trackID = startTrackBuilder(database, trackName, countryName, trackMode)
-                                        isLiveRecording = true
-                                    }
-                                }
-                            } else {
-                                // Stop recording immediately (synchronously, before the save
-                                // coroutine even launches) so the GPS-update effect above stops
-                                // appending to gpsPointsList while we're reading/persisting it
-                                // below - otherwise Room can be iterating the list to build the
-                                // insert at the same moment new points are still being added to
-                                // it, which aborts the whole transaction and saves nothing.
-                                isLiveRecording = false
-                                val pointsToSave = gpsPointsList.toList()
-                                coroutineScope.launch {
-                                    database.trackCoordinatesDao().insertTrackPart(pointsToSave)
-                                    val isLapTrack = (trackMode == "Circuit")
-                                    endTrackBuilder(context, trackID, isLapTrack)
-                                    onBack()
-                                }
+        TrackNameCard(
+            name = trackName,
+            country = countryName,
+            mode = trackMode,
+            onClick = { if (!isLiveRecording) showInfoDialog = true },
+            modifier = Modifier.padding(horizontal = Spacing.gutter)
+        )
+
+        // The map takes everything left over: it is the work surface.
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.gutter, vertical = Spacing.md)
+                .clip(TrackProShapes.card)
+                .background(TrackProTheme.colors.bgCard)
+                .border(1.dp, TrackProTheme.colors.sectorLine, TrackProShapes.card)
+        ) {
+            MapLibreBuilderView(
+                trackMode,
+                points = gpsPointsList,
+                waypoints = waypoints,
+                onMapTap = { latLng ->
+                    // Only the manual builder places points by tapping; in live mode the map
+                    // is a read-only preview of the recorded trace. Ignoring taps while a leg
+                    // is in flight keeps routedLegs ordered: two overlapping requests could
+                    // otherwise resolve out of order and append the later leg first,
+                    // scrambling the path.
+                    if (builderType == 1 && !isRouting) {
+                        val tapped = LatLonOffset(lat = latLng.latitude, lon = latLng.longitude)
+                        val previous = waypoints.lastOrNull()
+                        waypoints.add(tapped)
+                        if (previous == null) {
+                            rebuildManualPath()
+                        } else {
+                            isRouting = true
+                            coroutineScope.launch {
+                                val result = RoadRouter.routeLeg(previous, tapped)
+                                routedLegs.add(result)
+                                lastLegFellBack = !result.isRouted
+                                rebuildManualPath()
+                                isRouting = false
                             }
                         }
-                    )
-                } else {
-                    ManualControls(
-                        onUndo = {
+                    }
+                }
+            )
+
+            // The next thing to do, on the surface it is done on.
+            val hint = when {
+                isRouting || lastLegFellBack -> null
+                builderType == 1 && waypoints.isEmpty() -> stringResource(R.string.builder_hint_tap_start)
+                builderType == 1 -> stringResource(R.string.builder_hint_tap_next)
+                !isLiveRecording -> stringResource(R.string.builder_hint_live)
+                else -> null
+            }
+            if (hint != null) MapHint(hint, Modifier.align(Alignment.TopCenter))
+            if (isRouting || lastLegFellBack) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(Spacing.sm)
+                        .paddockCard(TrackProShapes.pill)
+                        .padding(horizontal = Spacing.md, vertical = Spacing.sm)
+                ) {
+                    RoutingStatusRow(isRouting = isRouting)
+                }
+            }
+        }
+
+        // Every action in the thumb zone, the commit last and widest.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = Spacing.gutter, end = Spacing.gutter, bottom = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            val sectors = if (builderType == 1) sectorWaypoints.size else sectorCount
+            val canMarkSector = gpsPointsList.isNotEmpty() && !isRouting && (builderType == 1 || isLiveRecording)
+            if (builderType == 0) {
+                if (isLiveRecording) {
+                    MarkSectorButton(count = sectors, enabled = canMarkSector, onClick = { markSector() })
+                }
+                DashAction(
+                    label = if (isLiveRecording) stringResource(R.string.builder_stop_save) else stringResource(R.string.builder_start_recording),
+                    onClick = { if (isLiveRecording) stopAndSaveLive() else withName { startLiveRecording() } },
+                    compact = true,
+                    primary = true,
+                    haptic = Haptic.Confirm,
+                    // Recording is the one state on this screen that must be unmistakable while
+                    // you are walking a circuit, so it takes the danger colour.
+                    accent = if (isLiveRecording) TrackProTheme.colors.danger else null,
+                    icon = if (isLiveRecording) Icons.Default.Stop else Icons.Default.FiberManualRecord
+                )
+                ActionNote(
+                    if (isLiveRecording) stringResource(R.string.builder_recording_walk)
+                    else if (trackName.isBlank()) stringResource(R.string.builder_save_name_next)
+                    else stringResource(R.string.builder_save_ready)
+                )
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    DashAction(
+                        label = stringResource(R.string.builder_undo),
+                        onClick = {
                             // Undo removes the last *tapped waypoint* and the routed leg that
                             // reached it, not a single point of the dense routed polyline.
                             if (waypoints.isNotEmpty()) {
@@ -259,81 +368,53 @@ fun TrackBuilderScreen(
                                 rebuildManualPath()
                             }
                         },
-                        onSave = {
-                            coroutineScope.launch {
-                                val id = startTrackBuilder(database, trackName, countryName, trackMode)
-                                database.trackCoordinatesDao().insertTrackPart(gpsPointsList.map { it.copy(trackId = id) })
-                                val isLapTrack = (trackMode == "Circuit")
-                                endTrackBuilder(context, id,isLapTrack)
-                                onBack()
-                            }
-                        },
-                        canSave = gpsPointsList.size > 1 && trackName.isNotEmpty() && !isRouting
+                        enabled = waypoints.isNotEmpty() && !isRouting,
+                        compact = true,
+                        icon = Icons.AutoMirrored.Filled.Undo,
+                        modifier = Modifier.weight(1f)
                     )
-
-                    if (isRouting || lastLegFellBack) {
-                        Spacer(modifier = Modifier.height(Spacing.sm))
-                        RoutingStatusRow(isRouting = isRouting)
-                    }
+                    MarkSectorButton(count = sectors, enabled = canMarkSector, onClick = { markSector() }, modifier = Modifier.weight(1f))
                 }
-
-                Spacer(modifier = Modifier.height(Spacing.sm))
-                MarkSectorButton(
-                    count = if (builderType == 1) sectorWaypoints.size else sectorCount,
-                    enabled = gpsPointsList.isNotEmpty() && !isRouting &&
-                            (builderType == 1 || isLiveRecording),
-                    onClick = { markSector() }
+                val canSave = gpsPointsList.size > 1 && !isRouting
+                DashAction(
+                    label = stringResource(R.string.builder_save),
+                    onClick = { withName { saveManual() } },
+                    enabled = canSave,
+                    compact = true,
+                    primary = true,
+                    haptic = Haptic.Confirm,
+                    icon = Icons.Default.Check
                 )
-            }
-
-            // Map/Preview Area
-            Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(Spacing.md)
-                .background(TrackProTheme.colors.bgCard, TrackProShapes.card)
-                .border(1.dp, TrackProTheme.colors.sectorLine, TrackProShapes.card)
-            ) {
-
-                    MapLibreBuilderView(
-                        trackMode,
-                        points = gpsPointsList,
-                        waypoints = waypoints,
-                        onMapTap = { latLng ->
-                            // Only the manual builder places points by tapping; in live mode
-                            // the map is a read-only preview of the recorded trace.
-                            // Ignoring taps while a leg is in flight keeps routedLegs ordered:
-                            // two overlapping requests could otherwise resolve out of order and
-                            // append the later leg first, scrambling the path.
-                            if (builderType == 1 && !isRouting) {
-                                val tapped = LatLonOffset(lat = latLng.latitude, lon = latLng.longitude)
-                                val previous = waypoints.lastOrNull()
-                                waypoints.add(tapped)
-                                if (previous == null) {
-                                    rebuildManualPath()
-                                } else {
-                                    isRouting = true
-                                    coroutineScope.launch {
-                                        val result = RoadRouter.routeLeg(previous, tapped)
-                                        routedLegs.add(result.points)
-                                        lastLegFellBack = !result.isRouted
-                                        rebuildManualPath()
-                                        isRouting = false
-                                    }
-                                }
-                            }
-                        }
-                    )
-
+                // Says what is missing rather than greying out without a reason.
+                ActionNote(
+                    when {
+                        !canSave -> stringResource(R.string.builder_save_needs_points)
+                        trackName.isBlank() -> stringResource(R.string.builder_save_name_next)
+                        else -> stringResource(R.string.builder_save_ready)
+                    }
+                )
             }
         }
     }
 
     if (showInfoDialog) {
         TrackInfoAlert(
-            onDismiss = { showInfoDialog = false },
+            initialName = trackName,
+            initialCountry = countryName,
+            initialMode = trackMode,
+            confirmLabel = if (afterNaming != null) stringResource(R.string.builder_name_and_continue) else stringResource(R.string.common_done),
+            onDismiss = {
+                showInfoDialog = false
+                afterNaming = null
+            },
             onConfirm = { name, country, mode ->
                 trackName = name
                 countryName = country
                 trackMode = mode
                 showInfoDialog = false
+                val next = afterNaming
+                afterNaming = null
+                next?.invoke()
             }
         )
     }
@@ -424,7 +505,7 @@ fun MapLibreBuilderView(
             MapView(ctx).apply {
                 getMapAsync { map ->
                     mapLibreMap = map
-                    map.setStyle("https://tiles.openfreemap.org/styles/dark")
+                    map.setStyle(DataVizColors.mapStyleUrl)
 
                     map.addOnMapClickListener { latLng ->
                         onMapTap(latLng)
@@ -437,43 +518,89 @@ fun MapLibreBuilderView(
     )
 }
 
+/**
+ * The track's name, country and timing mode. Before it has a name it is the first thing to
+ * do, so it is drawn as a call to action in the accent; afterwards it is a quiet summary
+ * that still opens the same editor.
+ */
 @Composable
-private fun TrackInfoCard(name: String, country: String, mode: String, onClick: () -> Unit) {
-    DashGroup(stringResource(R.string.builder_config)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    if (name.isEmpty()) stringResource(R.string.builder_unnamed) else name,
-                    style = TrackProType.titleLarge.atSize(18.sp),
-                    color = TrackProTheme.colors.marking
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    listOf(country, mode).filter { it.isNotBlank() }.joinToString("  \u00b7  "),
-                    style = TrackProType.label,
-                    color = TrackProTheme.colors.markingDim
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            DashAction(
-                label = stringResource(R.string.builder_edit),
-                onClick = onClick,
-                compact = true,
-                modifier = Modifier.width(96.dp)
+private fun TrackNameCard(name: String, country: String, mode: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val named = name.isNotBlank()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .paddockCard(TrackProShapes.control)
+            .then(if (named) Modifier else Modifier.border(1.dp, TrackProTheme.colors.accent.copy(alpha = 0.6f), TrackProShapes.control))
+            .pressable(onClick = onClick, scale = 0.98f)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconCircle(if (named) Icons.Default.Flag else Icons.Default.Edit, size = 40.dp, filled = !named)
+        Spacer(Modifier.width(Spacing.md))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                if (named) name else stringResource(R.string.builder_name_prompt),
+                style = TrackProType.titleMedium,
+                color = if (named) TrackProTheme.colors.marking else TrackProTheme.colors.accent,
+                maxLines = 1
+            )
+            Text(
+                if (named) listOf(localizedCountry(country), trackTypeLabel(mode)).filter { it.isNotBlank() }.joinToString(" · ")
+                else stringResource(R.string.builder_name_prompt_hint),
+                style = TrackProType.label,
+                color = TrackProTheme.colors.markingDim,
+                maxLines = 2
             )
         }
+        Spacer(Modifier.width(Spacing.sm))
+        Icon(
+            if (named) Icons.Default.Edit else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = stringResource(R.string.builder_edit),
+            tint = if (named) TrackProTheme.colors.markingDim else TrackProTheme.colors.accent,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+/** What the action above it will do, or what it is still waiting for. */
+@Composable
+private fun ActionNote(text: String) {
+    Text(
+        text,
+        style = TrackProType.label,
+        color = TrackProTheme.colors.markingDim,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+/** A one-line instruction floating at the top of the map. */
+@Composable
+private fun MapHint(text: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .padding(Spacing.sm)
+            .paddockCard(TrackProShapes.pill, color = TrackProTheme.colors.bgCard.copy(alpha = 0.94f))
+            .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Default.TouchApp, contentDescription = null, tint = TrackProTheme.colors.accent, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(Spacing.sm))
+        Text(text, style = TrackProType.label, color = TrackProTheme.colors.marking)
     }
 }
 
 
 @Composable
-private fun MarkSectorButton(count: Int, enabled: Boolean, onClick: () -> Unit) {
+private fun MarkSectorButton(count: Int, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     DashAction(
         label = stringResource(R.string.builder_mark_sector, count + 1),
         onClick = onClick,
         enabled = enabled,
         compact = true,
-        haptic = Haptic.Confirm
+        haptic = Haptic.Confirm,
+        icon = Icons.Default.Flag,
+        modifier = modifier
     )
 }
 
@@ -510,24 +637,6 @@ private fun RoutingStatusRow(isRouting: Boolean) {
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp
-            )
-        }
-    }
-}
-
-@Composable
-private fun ModeToggle(selected: Int, onSelect: (Int) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-    ) {
-        val modes = listOf(stringResource(R.string.builder_live_gps), stringResource(R.string.builder_manual_map))
-        modes.forEachIndexed { index, label ->
-            ToggleChip(
-                text = label,
-                selected = selected == index,
-                onClick = { onSelect(index) },
-                modifier = Modifier.weight(1f)
             )
         }
     }
@@ -580,92 +689,80 @@ suspend fun endTrackBuilder(context: Context, trackId: Long, isLapTrack: Boolean
 }
 
 
-@Composable
-private fun LiveControls(isRecording: Boolean, onToggle: () -> Unit) {
-    // Recording is the one state on this screen that must be unmistakable while you are
-    // walking a circuit, so it takes the danger accent rather than a label change alone.
-    DashAction(
-        label = if (isRecording) stringResource(R.string.builder_stop_recording) else stringResource(R.string.builder_start_recording),
-        detail = if (isRecording) stringResource(R.string.builder_recording_walk) else null,
-        onClick = onToggle,
-        compact = true,
-        haptic = Haptic.Confirm,
-        accent = if (isRecording) TrackProTheme.colors.danger else TrackProTheme.colors.accent
-    )
-}
-
-
-@Composable
-private fun ManualControls(onUndo: () -> Unit, onSave: () -> Unit, canSave: Boolean) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-    ) {
-        DashAction(
-            label = stringResource(R.string.builder_undo),
-            onClick = onUndo,
-            compact = true,
-            accent = TrackProTheme.colors.markingDim,
-            modifier = Modifier.weight(1f)
-        )
-        DashAction(
-            label = stringResource(R.string.builder_save),
-            onClick = onSave,
-            enabled = canSave,
-            compact = true,
-            haptic = Haptic.Confirm,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-
+/**
+ * Names the track. Opens with whatever the track already has, so editing never starts from
+ * blank, and will not finish without a name - a track without one cannot be found again.
+ */
 @Composable
 fun TrackInfoAlert(
+    initialName: String,
+    initialCountry: String,
+    initialMode: String,
+    confirmLabel: String,
     onDismiss: () -> Unit,
     onConfirm: (String, String, String) -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var country by remember { mutableStateOf("") }
-    var mode by remember { mutableStateOf("Circuit") }
+    var name by remember { mutableStateOf(initialName) }
+    var country by remember { mutableStateOf(initialCountry) }
+    var mode by remember { mutableStateOf(initialMode) }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = TrackProTheme.colors.textPrimary,
+        unfocusedTextColor = TrackProTheme.colors.textPrimary,
+        focusedBorderColor = TrackProTheme.colors.accent,
+        unfocusedBorderColor = TrackProTheme.colors.sectorLine,
+        focusedLabelColor = TrackProTheme.colors.accent,
+        cursorColor = TrackProTheme.colors.accent
+    )
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = TrackProTheme.colors.bgCard,
-        title = { Text(stringResource(R.string.builder_details), color = TrackProTheme.colors.textPrimary) },
+        shape = TrackProShapes.sheet,
+        title = { Text(stringResource(R.string.builder_name_prompt), style = TrackProType.titleLarge, color = TrackProTheme.colors.textPrimary) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextField(
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = { name = it.take(100) },
                     label = { Text(stringResource(R.string.builder_track_name)) },
+                    singleLine = true,
+                    shape = TrackProShapes.control,
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
-                TextField(
+                OutlinedTextField(
                     value = country,
-                    onValueChange = { country = it },
+                    onValueChange = { country = it.take(60) },
                     label = { Text(stringResource(R.string.builder_country)) },
+                    singleLine = true,
+                    shape = TrackProShapes.control,
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
-
-                Text(stringResource(R.string.builder_timing_mode), color = TrackProTheme.colors.textMuted, fontSize = 12.sp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = mode == "Circuit", onClick = { mode = "Circuit" })
-                    Text(stringResource(R.string.track_type_circuit), color = TrackProTheme.colors.textPrimary)
-                    Spacer(Modifier.width(16.dp))
-                    RadioButton(selected = mode == "Sprint", onClick = { mode = "Sprint" })
-                    Text(stringResource(R.string.track_type_sprint), color = TrackProTheme.colors.textPrimary)
+                Text(stringResource(R.string.builder_timing_mode), style = TrackProType.label, color = TrackProTheme.colors.textMuted)
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    ToggleChip(text = stringResource(R.string.track_type_circuit), selected = mode == "Circuit", onClick = { mode = "Circuit" }, modifier = Modifier.weight(1f))
+                    ToggleChip(text = stringResource(R.string.track_type_sprint), selected = mode == "Sprint", onClick = { mode = "Sprint" }, modifier = Modifier.weight(1f))
                 }
+                Text(
+                    if (mode == "Circuit") stringResource(R.string.builder_mode_circuit_hint) else stringResource(R.string.builder_mode_sprint_hint),
+                    style = TrackProType.label,
+                    color = TrackProTheme.colors.markingDim
+                )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name, country, mode) }) {
-                Text(stringResource(R.string.common_done), color = TrackProTheme.colors.accent, fontWeight = FontWeight.Bold)
+            TextButton(onClick = { onConfirm(name.trim(), country.trim(), mode) }, enabled = name.isNotBlank()) {
+                Text(
+                    confirmLabel,
+                    color = if (name.isNotBlank()) TrackProTheme.colors.accent else TrackProTheme.colors.markingDim,
+                    style = TrackProType.titleMedium
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel), color = TrackProTheme.colors.textMuted)
+                Text(stringResource(R.string.common_cancel), color = TrackProTheme.colors.textMuted, style = TrackProType.titleMedium)
             }
         }
     )

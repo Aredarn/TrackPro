@@ -11,6 +11,11 @@ import com.example.trackpro.dataClasses.LapTimeData
 import com.example.trackpro.dataClasses.RawGPSData
 import com.example.trackpro.dataClasses.SectorTimeData
 import com.example.trackpro.dataClasses.TrackCoordinatesData
+import com.example.trackpro.ai.coach.CoachCourse
+import com.example.trackpro.ai.coach.CoachCue
+import com.example.trackpro.ai.coach.CoachFix
+import com.example.trackpro.ai.coach.CoachState
+import com.example.trackpro.ai.coach.LiveCoach
 import com.example.trackpro.dataClasses.LatLonOffset
 import com.example.trackpro.managerClasses.timeAttackManagers.CircuitTimingManager
 import com.example.trackpro.managerClasses.timeAttackManagers.CompletedLap
@@ -28,6 +33,10 @@ import com.example.trackpro.managerClasses.utilities.LapStatus
 import com.example.trackpro.managerClasses.utilities.toLapTimeMillisOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.channels.Channel
@@ -85,6 +94,21 @@ class TimeAttackViewModel(
     private var previousGPSData: RawGPSData? = null
     private val lapDataChannel = Channel<LapInfoData>(Channel.UNLIMITED)
     private val sessionManager = app.sessionManager
+
+    // Driving coach. Circuit only, and only once the track has a lap to follow - see
+    // setCoachReferences. It is fed from the same fixes as the timer and never touches timing.
+    private val coachReferences = mutableMapOf<TrackGeometry.CrossingDirection, ReferenceLap>()
+    @Volatile private var coach: LiveCoach? = null
+    private var lastCoachLine: List<LatLonOffset>? = null
+    private val _coachState = MutableStateFlow(CoachState())
+    val coachState: StateFlow<CoachState> = _coachState.asStateFlow()
+    private val _coachCourse = MutableStateFlow<CoachCourse?>(null)
+    val coachCourse: StateFlow<CoachCourse?> = _coachCourse.asStateFlow()
+    private val _coachReady = MutableStateFlow(false)
+    /** False until there is a timed lap on this track for the coach to follow. */
+    val coachReady: StateFlow<Boolean> = _coachReady.asStateFlow()
+    private val _coachCues = MutableSharedFlow<CoachCue>(extraBufferCapacity = 16)
+    val coachCues: SharedFlow<CoachCue> = _coachCues.asSharedFlow()
 
     // Expose state to UI
     val driverPosition: StateFlow<LatLonOffset?> = _driverPosition.asStateFlow()
@@ -191,7 +215,9 @@ class TimeAttackViewModel(
                                 // worth of stored points. The timer uses them when they land.
                                 val finish = _finishLine.value
                                 viewModelScope.launch(Dispatchers.IO) {
-                                    manager.setTrackBests(loadTrackBests(trackId, finish))
+                                    val bests = loadTrackBests(trackId, finish)
+                                    manager.setTrackBests(bests)
+                                    setCoachReferences(bests)
                                 }
                                 viewModelScope.launch {
                                     manager.lapCompletedChannel.consumeAsFlow().collect { lap ->
@@ -242,6 +268,8 @@ class TimeAttackViewModel(
         _driverPosition.value = LatLonOffset(lat = current.latitude, lon = current.longitude)
         Log.d("TimeAttackViewModel", "Driver position set. Current value: ${_driverPosition.value}")
 
+        coach?.let { publishCoach(it, current) }
+
         previousGPSData = current
         // A circuit lap is continuous, so every fix belongs to it. A sprint run is only the
         // stretch between its start and finish: the approach before and the roll-out after
@@ -249,6 +277,47 @@ class TimeAttackViewModel(
         if (wasRunning || isRunning) processLapData(current)
 
         Log.d("TimeAttackViewModel", "handleGpsUpdate END")
+    }
+
+    private fun publishCoach(c: LiveCoach, fix: RawGPSData) {
+        val cues = c.onFix(CoachFix(fix.latitude, fix.longitude, (fix.speed ?: 0f).toDouble(), fix.timestamp))
+        _coachState.value = c.state
+        if (c.line !== lastCoachLine) {
+            lastCoachLine = c.line
+            _coachCourse.value = if (c.line.isEmpty()) null
+            else CoachCourse(c.line, c.lineDistances, c.lineSpeedKmh, c.zones)
+        }
+        cues.forEach { _coachCues.tryEmit(it) }
+    }
+
+    /** Adds laps to follow, keeping the faster one where a direction already has one. */
+    private fun setCoachReferences(laps: Map<TrackGeometry.CrossingDirection, ReferenceLap>) {
+        synchronized(coachReferences) {
+            var changed = false
+            for ((direction, lap) in laps) {
+                val have = coachReferences[direction]
+                if (have == null || lap.lapMs < have.lapMs) {
+                    coachReferences[direction] = lap
+                    changed = true
+                }
+            }
+            if (!changed) return
+            val usable = coachReferences.values.toList()
+            _coachReady.value = usable.any { it.path.isNotEmpty() }
+            coach = LiveCoach(usable)
+        }
+    }
+
+    /**
+     * A lap just driven may be the best there is to follow. Read back from storage like any
+     * earlier lap, after a moment for its last points to be written.
+     */
+    private suspend fun refreshCoachFrom(lapId: Long, lap: CompletedLap) {
+        if (lap.signalGap || lap.timeMs <= 0) return
+        delay(COACH_SETTLE_MS)
+        val points = database.lapInfoDataDAO().getLapData(lapId)
+        val built = ReferenceLapBuilder.build(points, lap.timeMs, _finishLine.value) ?: return
+        setCoachReferences(mapOf(built.direction to built.lap))
     }
 
     private fun processLapData(current: RawGPSData) {
@@ -302,6 +371,11 @@ class TimeAttackViewModel(
 
                 // 2. For circuits, immediately start the next lap
                 if (_timingMode.value is TimingMode.Circuit) {
+                    val finishedLapId = _lapId
+                    viewModelScope.launch(Dispatchers.IO) {
+                        runCatching { refreshCoachFrom(finishedLapId, lap) }
+                            .onFailure { Log.w("TimeAttack", "Coach could not use lap $finishedLapId: ${it.message}") }
+                    }
                     val nextLapNumber = eventCount.value + 1
                     startNewLap(nextLapNumber)
                     Log.d("TimeAttack", "Started next lap: $nextLapNumber")
@@ -492,6 +566,9 @@ class TimeAttackViewModel(
          * long run of fast laps all driven one way.
          */
         const val TRACK_BEST_CANDIDATES = 20
+
+        /** How long a finished lap is given for its last stored points to land. */
+        const val COACH_SETTLE_MS = 1_500L
     }
 
     /**

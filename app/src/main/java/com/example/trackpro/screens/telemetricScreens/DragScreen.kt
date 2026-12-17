@@ -1,5 +1,6 @@
 package com.example.trackpro.screens.telemetricScreens
 
+import com.example.trackpro.components.StatusPill
 import com.example.trackpro.components.pluralResource
 import com.example.trackpro.R
 import androidx.compose.ui.res.stringResource
@@ -212,12 +213,10 @@ fun DragRaceScreen(
                     }
                     // The elapsed clock used to be here AND in the readout below. One is
                     // enough, and the readout is where the eye already is.
-                    Text(
-                        if (isConnected) stringResource(R.string.drag_gps_locked) else stringResource(R.string.drive_no_signal),
-                        style = TrackProType.label,
-                        // A fault is never dimmer than health.
-                        color = if (isConnected) TrackProTheme.colors.deltaGood
-                        else TrackProTheme.colors.danger
+                    // A fault is never dimmer than health.
+                    StatusPill(
+                        text = if (isConnected) stringResource(R.string.drag_gps_locked) else stringResource(R.string.drive_no_signal),
+                        healthy = isConnected
                     )
                     Spacer(Modifier.width(Spacing.sm))
                     val dataState = if (showData) stringResource(R.string.drag_shown) else stringResource(R.string.drag_hidden)
@@ -283,7 +282,7 @@ fun DragRaceScreen(
                             )
                             selectedVehicle?.let {
                                 Text(
-                                    "${it.horsepower}hp · ${it.drivetrain} · ${it.year}",
+                                    listOfNotNull(it.horsepower.takeIf { hp -> hp > 0 }?.let { hp -> "${hp}hp" }, it.drivetrain, "${it.year}").joinToString(" · "),
                                     style = TrackProType.body.atSize(11.sp),
                                     color = TrackProTheme.colors.textMuted
                                 )
@@ -311,7 +310,7 @@ fun DragRaceScreen(
                                             color = TrackProTheme.colors.textPrimary
                                         )
                                         Text(
-                                            "${vehicle.horsepower}hp · ${vehicle.year}",
+                                            listOfNotNull(vehicle.horsepower.takeIf { it > 0 }?.let { "${it}hp" }, "${vehicle.year}").joinToString(" · "),
                                             style = TrackProType.body.atSize(12.sp),
                                             color = TrackProTheme.colors.textMuted
                                         )
@@ -336,7 +335,7 @@ fun DragRaceScreen(
                 ) {
                     selectedVehicle?.let {
                         Text(
-                            "${it.manufacturer} ${it.model} · ${it.horsepower}hp",
+                            "${it.manufacturer} ${it.model}" + (it.horsepower.takeIf { hp -> hp > 0 }?.let { hp -> " · ${hp}hp" } ?: ""),
                             style = TrackProType.body,
                             color = TrackProTheme.colors.textPrimary
                         )
@@ -574,11 +573,9 @@ fun DragRaceScreen(
                     selectedVehicleId == null -> stringResource(R.string.drag_select_vehicle)
                     else -> stringResource(R.string.drag_start)
                 },
-                detail = when {
-                    isSessionActive -> pluralResource(R.plurals.drag_recording_runs, currentMetrics.runCount)
-                    selectedVehicleId == null -> stringResource(R.string.drag_every_run_car)
-                    else -> stringResource(R.string.drag_arm)
-                },
+                // Only the run count while recording earns a second line; before a run the label
+                // says everything.
+                detail = if (isSessionActive) pluralResource(R.plurals.drag_recording_runs, currentMetrics.runCount) else null,
                 onClick = {
                     // Both sides open and close the session, write the trace and manage the
                     // GPS subscription in the recorder, on a scope that outlives this screen.

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.Icons
 import com.example.trackpro.components.DashAction
+import com.example.trackpro.components.Haptic
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -116,9 +117,12 @@ fun TrackListScreen(
             ) {
                 DashAction(
                     label = stringResource(R.string.tracks_build),
-                    detail = stringResource(R.string.tracks_build_hint),
                     onClick = onBuildTrack,
-                    icon = Icons.Default.AddLocationAlt
+                    icon = Icons.Default.AddLocationAlt,
+                    // The one action on this tab, so it gets the screen's one orange surface.
+                    // As a grey card it read as just another track in the list.
+                    primary = true,
+                    haptic = Haptic.Confirm
                 )
             }
         }

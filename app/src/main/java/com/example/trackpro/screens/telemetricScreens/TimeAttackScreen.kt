@@ -1,5 +1,7 @@
 package com.example.trackpro.screens.telemetricScreens
 
+import com.example.trackpro.screens.trackProSwitchColors
+import com.example.trackpro.components.StatusPill
 import com.example.trackpro.R
 import androidx.compose.ui.res.stringResource
 import android.content.Context
@@ -10,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +34,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
+import com.example.trackpro.ai.coach.CoachVoice
+import com.example.trackpro.components.CoachOverlay
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -155,6 +162,32 @@ fun TimeAttackScreenView(
 
     // Prefer the continuously-updating delta (tracked by distance into the lap); fall back
     // to the static per-lap delta before a best-lap reference exists (e.g. lap 1).
+    // The driving coach: what it knows, what it says, and whether the driver wants either.
+    val coachState by vm.coachState.collectAsState()
+    val coachCourse by vm.coachCourse.collectAsState()
+    val coachReady by vm.coachReady.collectAsState()
+    val coachVoiceOn by app.coachVoice.collectAsState()
+    val coachMapOn by app.coachMap.collectAsState()
+    val metricUnits by app.useMetricUnits.collectAsState()
+    val currentMetric by rememberUpdatedState(metricUnits)
+    val currentVoiceOn by rememberUpdatedState(coachVoiceOn)
+    val coachVoice = remember { CoachVoice(context) { currentMetric } }
+    DisposableEffect(Unit) { onDispose { coachVoice.shutdown() } }
+    LaunchedEffect(Unit) {
+        vm.coachCues.collect { cue -> if (currentVoiceOn) coachVoice.say(cue) }
+    }
+    val coachOverlay: @Composable BoxScope.() -> Unit = {
+        if (coachMapOn) {
+            CoachOverlay(
+                state = coachState,
+                course = coachCourse,
+                ready = coachReady,
+                driver = driver ?: LatLonOffset(0.0, 0.0),
+                metric = metricUnits,
+            )
+        }
+    }
+
     val effectiveDelta = liveDelta ?: delta
     val isLiveDelta = liveDelta != null
     val isCircuit = timingMode is TimingMode.Circuit
@@ -326,6 +359,7 @@ fun TimeAttackScreenView(
             completedLaps = completedLaps,
             mapVisible  = mapVisible,
             onToggleMap = { mapVisible = it },
+            mapOverlay  = coachOverlay,
             // Guarded: ending a live session is the app's most destructive-by-omission
             // action, and this arrow sits where a hand lands adjusting a mount.
             onBack      = { confirmEnd = true }
@@ -352,6 +386,7 @@ fun TimeAttackScreenView(
             completedLaps = completedLaps,
             mapVisible  = mapVisible,
             onToggleMap = { mapVisible = it },
+            mapOverlay  = coachOverlay,
             // Guarded: ending a live session is the app's most destructive-by-omission
             // action, and this arrow sits where a hand lands adjusting a mount.
             onBack      = { confirmEnd = true }
@@ -383,6 +418,7 @@ fun TimeAttackPortraitLayout(
     completedLaps: List<CompletedLap> = emptyList(),
     mapVisible: Boolean,
     onToggleMap: (Boolean) -> Unit,
+    mapOverlay: @Composable BoxScope.() -> Unit = {},
     onBack: () -> Unit
 ) {
     val deltaColor = if (delta <= 0) TrackProTheme.colors.deltaGood else TrackProTheme.colors.deltaBad
@@ -409,6 +445,7 @@ fun TimeAttackPortraitLayout(
             accent = modeColor,
             trailing = { HudTrailing(isConnected, mapVisible, onToggleMap) }
         )
+        Spacer(Modifier.height(Spacing.md))
 
         // -- Delta: the largest thing on the screen --------
         Column(
@@ -466,7 +503,8 @@ fun TimeAttackPortraitLayout(
             Instrument(
                 label = stringResource(R.string.lap_badge_best),
                 value = bestTime,
-                valueColor = TrackProTheme.colors.accent,
+                // Ink, not the action colour: a best lap is a reading, not a control.
+                valueColor = if (bestTime.contains("--")) TrackProTheme.colors.textMuted else TrackProTheme.colors.textPrimary,
                 valueSize = 24.sp,
                 modifier = Modifier.weight(1f)
             )
@@ -515,6 +553,7 @@ fun TimeAttackPortraitLayout(
                         )
                     }
                 }
+                mapOverlay()
             }
         } else {
             RecentLapsPanel(
@@ -560,6 +599,7 @@ fun TimeAttackLandscapeLayout(
     completedLaps: List<CompletedLap> = emptyList(),
     mapVisible: Boolean,
     onToggleMap: (Boolean) -> Unit,
+    mapOverlay: @Composable BoxScope.() -> Unit = {},
     onBack: () -> Unit
 ) {
     val deltaColor = if (delta <= 0) TrackProTheme.colors.deltaGood else TrackProTheme.colors.deltaBad
@@ -593,6 +633,7 @@ fun TimeAttackLandscapeLayout(
                 accent = modeColor,
                 trailing = { HudTrailing(isConnected, mapVisible, onToggleMap) }
             )
+            Spacer(Modifier.height(Spacing.md))
 
             Column(
                 modifier = Modifier
@@ -649,7 +690,7 @@ fun TimeAttackLandscapeLayout(
                 Instrument(
                     label = stringResource(R.string.lap_badge_best),
                     value = bestTime,
-                    valueColor = TrackProTheme.colors.accent,
+                    valueColor = if (bestTime.contains("--")) TrackProTheme.colors.textMuted else TrackProTheme.colors.textPrimary,
                     valueSize = 22.sp,
                     modifier = Modifier.weight(1f)
                 )
@@ -702,6 +743,7 @@ fun TimeAttackLandscapeLayout(
                     )
                 }
             }
+            if (mapVisible) mapOverlay()
         }
     }
 }
@@ -725,19 +767,10 @@ private fun HudTrailing(
 ) {
     val haptics = rememberHaptics()
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val tone = if (isConnected) TrackProTheme.colors.deltaGood else TrackProTheme.colors.danger
-        Text(
+        // Fault Is Never Dimmer: NO SIGNAL invalidates every number on this panel.
+        StatusPill(
             text = if (isConnected) stringResource(R.string.hud_live) else stringResource(R.string.drive_no_signal),
-            style = TrackProType.label.copy(fontWeight = FontWeight.SemiBold),
-            modifier = Modifier
-                .clip(TrackProShapes.pill)
-                .background(tone.copy(alpha = 0.14f))
-                .padding(horizontal = Spacing.sm, vertical = 4.dp),
-            // Fault Is Never Dimmer. NO SIGNAL invalidates every number on this panel, so
-            // it cannot be the faintest thing on it - it was textFaint at 3.35:1 against
-            // LIVE at 9.82:1, three times less visible than the healthy state, in sunlight.
-            color = if (isConnected) TrackProTheme.colors.deltaGood
-            else TrackProTheme.colors.danger
+            healthy = isConnected
         )
         Spacer(Modifier.width(Spacing.md))
         Text(
@@ -754,14 +787,7 @@ private fun HudTrailing(
                 haptics.perform(Haptic.Selection)
                 onToggleMap(it)
             },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = TrackProTheme.colors.onAccent,
-                checkedTrackColor = TrackProTheme.colors.accent,
-                checkedBorderColor = TrackProTheme.colors.accent,
-                uncheckedThumbColor = TrackProTheme.colors.textMuted,
-                uncheckedTrackColor = TrackProTheme.colors.bgElevated,
-                uncheckedBorderColor = TrackProTheme.colors.sectorLine
-            )
+            colors = trackProSwitchColors()
         )
     }
 }
@@ -1231,9 +1257,10 @@ fun MapLibreTrackView(
                 mv.onCreate(null)
                 mv.getMapAsync { map ->
                     mapReady.value = map
-                    map.setStyle("https://tiles.openfreemap.org/styles/dark") { style ->
+                    map.setStyle(DataVizColors.mapStyleUrl) { style ->
                         // Disable gestures so the user doesn't accidentally move away from the track
                         map.uiSettings.setAllGesturesEnabled(false)
+                        map.uiSettings.setAttributionTintColor(DataVizColors.attributionTint)
 
                         if (gpsPoints.isNotEmpty()) {
                             drawTrackOnStyle(style, gpsPoints,linesToShow)

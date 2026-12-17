@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.withTransaction
 import android.util.Log
 import com.example.trackpro.dataClasses.RemoteLink
+import com.example.trackpro.TrackProApp
 import com.example.trackpro.managerClasses.ESPDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,9 +42,6 @@ class OnlineServices(private val context: Context, private val database: ESPData
 
     /** Same client again: the track-day endpoints. */
     val eventsApi: TrackBoardEventsApi = api as TrackBoardEventsApi
-
-    /** Same client again: the make/model/year lookup behind the car form. */
-    val vehicleCatalog: VehicleCatalog by lazy { VehicleCatalog(api as TrackBoardVehicleSpecsApi, auth) }
 
     val events: EventRepository by lazy {
         EventRepository(
@@ -84,6 +82,20 @@ class OnlineServices(private val context: Context, private val database: ESPData
         garage = GarageSync(accountApi, api, auth, database.syncDao(), photos),
         transaction = { block -> database.withTransaction { block() } },
         events = { events.joined.value },
+        backup = SessionBackup(
+            api = api as TrackBoardBackupApi,
+            core = api,
+            auth = auth,
+            dao = database.syncDao(),
+            premade = premadeTracks,
+            transaction = { block -> database.withTransaction { block() } },
+        ),
+        settings = SettingsBackup(
+            api = api as TrackBoardSettingsApi,
+            auth = auth,
+            dao = database.syncDao(),
+            store = AppSettingsStore(context.applicationContext as TrackProApp, this.settings),
+        ),
     )
 
     /** The server id a local track's leaderboard lives under, or null if it has none yet. */

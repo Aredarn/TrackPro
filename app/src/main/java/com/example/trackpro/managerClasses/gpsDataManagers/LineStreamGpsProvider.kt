@@ -220,22 +220,9 @@ abstract class LineStreamGpsProvider(
                 }
                 try {
                     // Blocking reads on this IO thread; the watchdog runs on another.
-                    val reader = DelimitedInputStreamReader(link.input, LINE_DELIMITER)
-                    while (self.isActive) {
-                        val buffer = bufferPool.obtain()
-                        try {
-                            // -1 covers a closed stream and any read error alike, including
-                            // the watchdog or stop() closing the link underneath it.
-                            val bytesRead = reader.read(buffer)
-                            if (bytesRead == -1) break
-                            if (bytesRead > 0) {
-                                lastLineAt.set(System.currentTimeMillis())
-                                delivered.set(true)
-                                processChunk(buffer, bytesRead)
-                            }
-                        } finally {
-                            bufferPool.recycle(buffer)
-                        }
+                    consume(link, self) {
+                        lastLineAt.set(System.currentTimeMillis())
+                        delivered.set(true)
                     }
                 } finally {
                     watchdog.cancel()
@@ -252,6 +239,33 @@ abstract class LineStreamGpsProvider(
             }
         }
         return delivered.get()
+    }
+
+    /**
+     * Reads [link] until it ends, calling [onData] whenever bytes arrive (that is what keeps the
+     * stall watchdog from firing). Returns when the stream closes or fails, or [self] is cancelled.
+     *
+     * The default reads newline-delimited GPS JSON. A source that speaks something else over the
+     * same kind of connection - the mapping logger's raw UBX stream - overrides this and inherits
+     * the reconnecting, the watchdog and the lifecycle unchanged.
+     */
+    protected open suspend fun consume(link: Link, self: Job, onData: () -> Unit) {
+        val reader = DelimitedInputStreamReader(link.input, LINE_DELIMITER)
+        while (self.isActive) {
+            val buffer = bufferPool.obtain()
+            try {
+                // -1 covers a closed stream and any read error alike, including
+                // the watchdog or stop() closing the link underneath it.
+                val bytesRead = reader.read(buffer)
+                if (bytesRead == -1) break
+                if (bytesRead > 0) {
+                    onData()
+                    processChunk(buffer, bytesRead)
+                }
+            } finally {
+                bufferPool.recycle(buffer)
+            }
+        }
     }
 
     // Sends a command (e.g. "RATE:20\n") to the ESP32. Dispatches onto this provider's own IO

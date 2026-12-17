@@ -17,18 +17,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.TwoWheeler
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,40 +33,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.trackpro.R
 import com.example.trackpro.components.AppCard
-import com.example.trackpro.components.PrimaryButton
 import com.example.trackpro.components.SectionLabel
 import com.example.trackpro.components.ToggleChip
 import com.example.trackpro.components.pressableRow
 import com.example.trackpro.components.specLabel
 import com.example.trackpro.extrasForUI.CustomTextField
 import com.example.trackpro.extrasForUI.TrackProTheme
-import com.example.trackpro.online.CatalogResult
-import com.example.trackpro.online.VehicleCatalog
-import com.example.trackpro.online.VehicleCatalogOption
-import com.example.trackpro.online.VehicleSpecVariant
+import com.example.trackpro.managerClasses.CatalogMake
+import com.example.trackpro.managerClasses.CatalogModel
+import com.example.trackpro.managerClasses.VehicleCatalog
+import com.example.trackpro.managerClasses.VehicleSpecVariant
 import com.example.trackpro.theme.Spacing
 import com.example.trackpro.theme.TrackProShapes
 import com.example.trackpro.theme.TrackProType
 import com.example.trackpro.theme.accentSoft
 import com.example.trackpro.theme.fieldLive
-import kotlinx.coroutines.launch
+import java.time.Year
 
 /** Suggestions shown under a make or model field at once; typing narrows them. */
-private const val MaxSuggestions = 6
+private const val MaxSuggestions = 8
 
 /**
- * Bike makes to suggest while typing. The catalogue has no free list of motorcycle makes, and
- * the search only needs the name, so a typed make outside this list works just the same.
- */
-private val BikeMakes = listOf(
-    "Aprilia", "Benelli", "BMW", "CFMoto", "Ducati", "Harley-Davidson", "Honda", "Husqvarna",
-    "Kawasaki", "KTM", "Moto Guzzi", "MV Agusta", "Royal Enfield", "Suzuki", "Triumph", "Yamaha"
-)
-
-/**
- * The top of the car form: find the vehicle in TrackBoard's catalogue and pre-fill the form from
- * its spec sheet. Optional in every way - signed out, offline or with no match, it says so in a
- * line and the form below is filled in by hand as before.
+ * The top of the car form: pick the vehicle from the catalogue built into the app and pre-fill
+ * the form from it. Works signed out and offline. Optional in every way - with no match the form
+ * below is filled in by hand as before, and every pre-filled value stays editable.
  */
 @Composable
 fun VehicleLookupCard(
@@ -101,12 +86,14 @@ fun VehicleLookupCard(
             Spacer(Modifier.height(Spacing.md))
 
             val current = picked
-            when {
-                !catalog.isSignedIn -> Notice(stringResource(R.string.lookup_signed_out))
-                current != null -> PickedSummary(current, pickedYear) { picked = null }
-                motorcycle -> BikeLookup(catalog) { picked = it; pickedYear = it.yearFrom; onPicked(it, true, it.yearFrom) }
-                else -> CarLookup(catalog) { variant, year ->
-                    picked = variant; pickedYear = year; onPicked(variant, false, year)
+            if (current != null) {
+                PickedSummary(current, pickedYear) { picked = null }
+            } else {
+                // Keyed on the kind, so switching between car and bike starts the search over.
+                androidx.compose.runtime.key(motorcycle) {
+                    CatalogLookup(catalog.makes(motorcycle), motorcycle) { variant, year ->
+                        picked = variant; pickedYear = year; onPicked(variant, motorcycle, year)
+                    }
                 }
             }
 
@@ -120,209 +107,110 @@ fun VehicleLookupCard(
     }
 }
 
-/** Make, then model, then year, then the version. Each step narrows the next. */
+/** Make, then model, then the version, then its model year. Each step narrows the next. */
 @Composable
-private fun CarLookup(catalog: VehicleCatalog, onPicked: (VehicleSpecVariant, Int) -> Unit) {
-    var makes by remember { mutableStateOf<CatalogResult<List<VehicleCatalogOption>>?>(null) }
-    var make by remember { mutableStateOf<VehicleCatalogOption?>(null) }
+private fun CatalogLookup(
+    makes: List<CatalogMake>,
+    motorcycle: Boolean,
+    onPicked: (VehicleSpecVariant, Int?) -> Unit
+) {
+    var make by remember { mutableStateOf<CatalogMake?>(null) }
     var makeQuery by remember { mutableStateOf("") }
-    var models by remember { mutableStateOf<CatalogResult<List<VehicleCatalogOption>>?>(null) }
-    var model by remember { mutableStateOf<VehicleCatalogOption?>(null) }
+    var model by remember { mutableStateOf<CatalogModel?>(null) }
     var modelQuery by remember { mutableStateOf("") }
-    var years by remember { mutableStateOf<CatalogResult<List<Int>>?>(null) }
-    var year by remember { mutableStateOf<Int?>(null) }
-    var variants by remember { mutableStateOf<CatalogResult<List<VehicleSpecVariant>>?>(null) }
-    // Bumped by "Try again" to rerun whichever step failed.
-    var attempt by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(attempt) {
-        if (makes !is CatalogResult.Found) {
-            makes = null
-            makes = catalog.carMakes()
-        }
-    }
-    LaunchedEffect(make, attempt) {
-        models = null
-        make?.let { models = catalog.carModels(it.key) }
-    }
-    LaunchedEffect(make, model, attempt) {
-        years = null
-        val mk = make ?: return@LaunchedEffect
-        model?.let { years = catalog.carYears(mk.key, it.key) }
-    }
-    LaunchedEffect(make, model, year, attempt) {
-        variants = null
-        val mk = make ?: return@LaunchedEffect
-        val md = model ?: return@LaunchedEffect
-        year?.let { variants = catalog.carVariants(mk.key, md.key, it) }
-    }
+    var version by remember { mutableStateOf<VehicleSpecVariant?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Step(makes, onRetry = { attempt++ }) { list ->
-            SuggestField(
-                label = stringResource(R.string.lookup_make),
-                icon = Icons.Default.Business,
-                query = makeQuery,
-                selected = make,
-                options = list,
-                onQuery = { makeQuery = it; make = null; model = null; modelQuery = ""; year = null },
-                onSelect = { make = it; makeQuery = it.name; model = null; modelQuery = ""; year = null }
-            )
-        }
-        if (make != null) {
-            Step(models, onRetry = { attempt++ }) { list ->
-                SuggestField(
-                    label = stringResource(R.string.lookup_model),
-                    icon = Icons.Default.DirectionsCar,
-                    query = modelQuery,
-                    selected = model,
-                    options = list,
-                    showAllWhenEmpty = true,
-                    onQuery = { modelQuery = it; model = null; year = null },
-                    onSelect = { model = it; modelQuery = it.name; year = null }
-                )
-            }
-        }
-        if (model != null) {
-            Step(years, onRetry = { attempt++ }) { list ->
-                if (list.isEmpty()) {
-                    Notice(stringResource(R.string.lookup_no_results))
-                } else {
-                    Text(stringResource(R.string.creator_year), style = TrackProType.label, color = TrackProTheme.colors.textMuted)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-                    ) {
-                        list.forEach { y -> ToggleChip(y.toString(), y == year, { year = y }) }
-                    }
-                }
-            }
-        }
-        val chosenYear = year
-        if (chosenYear != null) {
-            Step(variants, onRetry = { attempt++ }) { list ->
-                VariantList(list) { onPicked(it, chosenYear) }
-            }
-        }
-    }
-}
-
-/** Make and model typed in, year optional, then a search: the catalogue matches partial names. */
-@Composable
-private fun BikeLookup(catalog: VehicleCatalog, onPicked: (VehicleSpecVariant) -> Unit) {
-    var make by remember { mutableStateOf("") }
-    var makeChosen by remember { mutableStateOf(false) }
-    var model by remember { mutableStateOf("") }
-    var year by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<CatalogResult<List<VehicleSpecVariant>>?>(null) }
-    var searching by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    fun search() {
-        if (make.isBlank() || model.isBlank() || searching) return
-        searching = true
-        scope.launch {
-            results = catalog.motorcycles(make, model, year.toIntOrNull())
-            searching = false
-        }
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        val bikeOptions = remember { BikeMakes.map { VehicleCatalogOption(it, it) } }
         SuggestField(
             label = stringResource(R.string.lookup_make),
             icon = Icons.Default.Business,
-            query = make,
-            selected = if (makeChosen) VehicleCatalogOption(make, make) else null,
-            options = bikeOptions,
-            onQuery = { make = it; makeChosen = false; results = null },
-            onSelect = { make = it.name; makeChosen = true; results = null }
+            query = makeQuery,
+            selected = make?.name,
+            options = makes.map { it.name },
+            onQuery = { makeQuery = it; make = null; model = null; modelQuery = ""; version = null },
+            onSelect = { name ->
+                make = makes.first { it.name == name }; makeQuery = name
+                model = null; modelQuery = ""; version = null
+            }
         )
-        CustomTextField(stringResource(R.string.lookup_model), model, leadingIcon = Icons.Default.TwoWheeler) {
-            model = it; results = null
-        }
-        CustomTextField(stringResource(R.string.lookup_year_optional), year, true, Icons.Default.Event) {
-            year = it.filter(Char::isDigit).take(4); results = null
-        }
-        PrimaryButton(
-            text = stringResource(if (searching) R.string.lookup_loading else R.string.lookup_search),
-            onClick = ::search,
-            enabled = make.isNotBlank() && model.isNotBlank() && !searching,
-            accent = TrackProTheme.colors.fieldLive,
-            modifier = Modifier.fillMaxWidth()
-        )
-        results?.let { result ->
-            Step(result, onRetry = ::search) { list -> VariantList(list, onPicked) }
-        }
-    }
-}
-
-/** Renders a step's result: a spinner while it loads, a notice when it failed, else [content]. */
-@Composable
-private fun <T> Step(
-    result: CatalogResult<T>?,
-    onRetry: () -> Unit,
-    content: @Composable (T) -> Unit
-) {
-    when (result) {
-        null -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = Spacing.sm)) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
-                color = TrackProTheme.colors.accent
+        val chosenMake = make
+        if (chosenMake != null) {
+            SuggestField(
+                label = stringResource(R.string.lookup_model),
+                icon = if (motorcycle) Icons.Default.TwoWheeler else Icons.Default.DirectionsCar,
+                query = modelQuery,
+                selected = model?.name,
+                options = chosenMake.models.map { it.name },
+                onQuery = { modelQuery = it; model = null; version = null },
+                onSelect = { name ->
+                    model = chosenMake.models.first { it.name == name }; modelQuery = name; version = null
+                }
             )
-            Spacer(Modifier.width(Spacing.sm))
-            Text(stringResource(R.string.lookup_loading), style = TrackProType.body, color = TrackProTheme.colors.textMuted)
         }
-        is CatalogResult.Found -> content(result.value)
-        CatalogResult.SignedOut -> Notice(stringResource(R.string.lookup_signed_out))
-        CatalogResult.Unavailable -> Notice(stringResource(R.string.lookup_unavailable), onRetry)
-        CatalogResult.Offline -> Notice(stringResource(R.string.lookup_offline), onRetry)
+        val chosenModel = model
+        if (chosenModel != null) {
+            VariantList(chosenModel.versions, selected = version) { picked ->
+                val years = picked.years(Year.now().value)
+                // One possible year needs no question.
+                if (years.size <= 1) onPicked(picked, years.firstOrNull()) else version = picked
+            }
+        }
+        val chosenVersion = version
+        if (chosenVersion != null) {
+            Text(stringResource(R.string.lookup_year), style = TrackProType.label, color = TrackProTheme.colors.textMuted)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                chosenVersion.years(Year.now().value).forEach { y ->
+                    ToggleChip(y.toString(), false, { onPicked(chosenVersion, y) })
+                }
+            }
+        }
     }
 }
 
 /**
- * A text field that offers matching options beneath it while nothing is selected. With
- * [showAllWhenEmpty] the first few show before anything is typed, for short lists like a make's
- * models.
+ * A text field that offers matching options beneath it while nothing is selected. The first few
+ * show before anything is typed, so a list can be browsed as well as searched.
  */
 @Composable
 private fun SuggestField(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     query: String,
-    selected: VehicleCatalogOption?,
-    options: List<VehicleCatalogOption>,
+    selected: String?,
+    options: List<String>,
     onQuery: (String) -> Unit,
-    onSelect: (VehicleCatalogOption) -> Unit,
-    showAllWhenEmpty: Boolean = false
+    onSelect: (String) -> Unit,
 ) {
     CustomTextField(label, query, leadingIcon = icon, onValueChange = onQuery)
     if (selected != null) return
 
     val needle = query.trim()
-    if (needle.isEmpty() && !showAllWhenEmpty) return
     val matches = remember(options, needle) {
         options
-            .filter { it.name.contains(needle, ignoreCase = true) }
+            .filter { it.contains(needle, ignoreCase = true) }
             // Names that start with what was typed come first: for "a", Audi before Lancia.
-            .sortedBy { !it.name.startsWith(needle, ignoreCase = true) }
+            .sortedBy { !it.startsWith(needle, ignoreCase = true) }
             .take(MaxSuggestions)
     }
     if (matches.isEmpty()) {
-        if (needle.isNotEmpty()) Notice(stringResource(R.string.lookup_no_results))
+        Notice(stringResource(R.string.lookup_no_results))
         return
     }
     OptionList {
-        matches.forEach { option ->
-            OptionRow(title = option.name, onClick = { onSelect(option) })
-        }
+        matches.forEach { option -> OptionRow(title = option, onClick = { onSelect(option) }) }
     }
 }
 
-/** The versions of the chosen vehicle, each with what tells it apart. */
+/** The versions of the chosen model, each with what tells it apart. */
 @Composable
-private fun VariantList(variants: List<VehicleSpecVariant>, onPick: (VehicleSpecVariant) -> Unit) {
+private fun VariantList(
+    variants: List<VehicleSpecVariant>,
+    selected: VehicleSpecVariant?,
+    onPick: (VehicleSpecVariant) -> Unit
+) {
     if (variants.isEmpty()) {
         Notice(stringResource(R.string.lookup_no_results))
         return
@@ -333,32 +221,38 @@ private fun VariantList(variants: List<VehicleSpecVariant>, onPick: (VehicleSpec
             OptionRow(
                 title = variantTitle(variant),
                 detail = variantDetail(variant),
+                highlighted = variant == selected,
                 onClick = { onPick(variant) }
             )
         }
     }
 }
 
-@Composable
-private fun variantTitle(v: VehicleSpecVariant): String = when {
-    v.partial -> listOfNotNull(v.generation, v.fuel?.let { specLabel(it) }).joinToString(" · ").ifEmpty { v.model }
-    v.yearFrom != null && v.yearFrom == v.yearTo -> "${v.name} (${v.yearFrom})"
-    else -> v.name
-}
+private fun variantTitle(v: VehicleSpecVariant): String =
+    listOfNotNull(v.generation, v.name).joinToString(" · ")
 
 @Composable
 private fun variantDetail(v: VehicleSpecVariant): String? = listOfNotNull(
+    yearRange(v),
     v.powerHp?.let { stringResource(R.string.lookup_hp, it) },
-    v.generation.takeIf { !v.partial },
-    v.fuel.takeIf { !v.partial }?.let { specLabel(it) },
+    v.fuel?.let { specLabel(it) },
     v.transmission?.let { specLabel(it) },
     v.drivetrain,
 ).joinToString(" · ").ifEmpty { null }
 
-/** What was filled in, with a way back to the search. */
+private fun yearRange(v: VehicleSpecVariant): String? {
+    val from = v.yearFrom ?: return null
+    return when (v.yearTo) {
+        null -> "$from–"
+        from -> "$from"
+        else -> "$from–${v.yearTo}"
+    }
+}
+
+/** What was filled in, with a way back to the catalogue. */
 @Composable
 private fun PickedSummary(variant: VehicleSpecVariant, year: Int?, onChange: () -> Unit) {
-    val name = listOfNotNull(variant.make, variant.model, year?.let { "($it)" }).joinToString(" ")
+    val name = listOfNotNull(variant.make, variant.model, variant.name, year?.let { "($it)" }).joinToString(" ")
     Row(
         verticalAlignment = Alignment.Top,
         modifier = Modifier
@@ -369,13 +263,12 @@ private fun PickedSummary(variant: VehicleSpecVariant, year: Int?, onChange: () 
     ) {
         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = TrackProTheme.colors.accent, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(Spacing.sm))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.lookup_filled, name), style = TrackProType.body, color = TrackProTheme.colors.textPrimary)
-            if (variant.partial) {
-                Spacer(Modifier.height(Spacing.xs))
-                Text(stringResource(R.string.lookup_partial), style = TrackProType.body, color = TrackProTheme.colors.textMuted)
-            }
-        }
+        Text(
+            stringResource(R.string.lookup_filled, name),
+            style = TrackProType.body,
+            color = TrackProTheme.colors.textPrimary,
+            modifier = Modifier.weight(1f)
+        )
     }
     Spacer(Modifier.height(Spacing.sm))
     Text(
@@ -400,10 +293,11 @@ private fun OptionList(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun OptionRow(title: String, onClick: () -> Unit, detail: String? = null) {
+private fun OptionRow(title: String, onClick: () -> Unit, detail: String? = null, highlighted: Boolean = false) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (highlighted) Modifier.background(TrackProTheme.colors.accentSoft) else Modifier)
             .pressableRow(onClick = onClick)
             .padding(horizontal = Spacing.lg, vertical = Spacing.md)
     ) {
@@ -414,21 +308,8 @@ private fun OptionRow(title: String, onClick: () -> Unit, detail: String? = null
     }
 }
 
-/** A one-line explanation in place of a step, optionally with a retry. */
+/** A one-line explanation in place of a step. */
 @Composable
-private fun Notice(text: String, onRetry: (() -> Unit)? = null) {
-    Column(Modifier.padding(vertical = Spacing.xs)) {
-        Text(text, style = TrackProType.body, color = TrackProTheme.colors.textMuted)
-        if (onRetry != null) {
-            Text(
-                stringResource(R.string.lookup_retry),
-                style = TrackProType.titleMedium,
-                color = TrackProTheme.colors.accent,
-                modifier = Modifier
-                    .clip(TrackProShapes.chip)
-                    .pressableRow(onClick = onRetry)
-                    .padding(vertical = Spacing.sm, horizontal = Spacing.xs)
-            )
-        }
-    }
+private fun Notice(text: String) {
+    Text(text, style = TrackProType.body, color = TrackProTheme.colors.textMuted, modifier = Modifier.padding(vertical = Spacing.xs))
 }

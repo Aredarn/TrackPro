@@ -121,10 +121,16 @@ class RecordingService : Service() {
          */
         private val holders = mutableSetOf<String>()
 
-        /** Registers [holder] as recording; enters the foreground if it is the first. */
-        fun acquire(context: Context, holder: String) {
+        /**
+         * Registers [holder] as recording; enters the foreground if it is the first.
+         *
+         * [phoneGps] overrides what the service protects. Leave it null to follow the selected GPS
+         * source; the mapping logger always uses the ESP32 over Bluetooth, whatever source the
+         * lap timer is set to, so it passes false.
+         */
+        fun acquire(context: Context, holder: String, phoneGps: Boolean? = null) {
             val first = synchronized(holders) { holders.add(holder) && holders.size == 1 }
-            if (first) start(context.applicationContext)
+            if (first) start(context.applicationContext, phoneGps)
         }
 
         /** Unregisters [holder]; leaves the foreground once nothing is recording. */
@@ -136,9 +142,9 @@ class RecordingService : Service() {
             }
         }
 
-        private fun start(context: Context) {
+        private fun start(context: Context, phoneGpsOverride: Boolean?) {
             val app = context as? TrackProApp ?: return
-            val phoneGps = app.gpsSource.value == GpsProviderType.PHONE_GPS
+            val phoneGps = phoneGpsOverride ?: (app.gpsSource.value == GpsProviderType.PHONE_GPS)
 
             // A location-type foreground service is refused outright without the location
             // permission - and without it phone GPS is producing nothing to protect anyway.

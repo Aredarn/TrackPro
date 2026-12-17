@@ -1,11 +1,13 @@
 package com.example.trackpro.screens.history
 
+import com.example.trackpro.theme.accentSoft
 import com.example.trackpro.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -47,19 +48,24 @@ import com.example.trackpro.theme.marking
 import com.example.trackpro.theme.markingDim
 import com.example.trackpro.theme.panel
 
-/** Height of a [SessionFilterBar] including its margin. */
-val SessionFilterBarHeight = 56.dp
+/** Height of a [SessionFilterBar] including its margin: two rows of chips. */
+val SessionFilterBarHeight = 104.dp
 
 /** One choice in a filter menu: an id to filter on and what to call it. */
 data class FilterOption(val id: Long, val label: String)
 
 /**
- * The History list's filters, as a row of dropdown chips under the section switch: car,
- * track, period, and order.
+ * The History list's filters, as a two-by-two grid of dropdown chips under the section
+ * switch: car and track on top, period and order beneath (drag runs, which have no track,
+ * put the period beside the car).
+ *
+ * A grid rather than one sideways-scrolling row: four chips in a row ran off the edge of a
+ * phone, and a filter you have to scroll to find is one you do not know is on. Every chip
+ * takes an equal share of its row and ellipsises a long name, so the bar always fits and
+ * keeps one fixed height, and the list under it never jumps.
  *
  * A chip that is hiding something is lit in the accent, so a list that looks short always
- * says why. A clear chip appears at the front of the row only then. The row scrolls sideways
- * rather than wrapping, so the header keeps one fixed height and the list never jumps.
+ * says why. A clear button joins the second row only then.
  *
  * [cars] and [tracks] should be only those the sessions actually use, so no choice leads to an
  * empty list. [tracks] is null where a track filter makes no sense (drag runs).
@@ -73,57 +79,73 @@ fun SessionFilterBar(
     sorts: List<SessionSort>,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .height(SessionFilterBarHeight)
             .background(TrackProTheme.colors.panel)
-            .horizontalScroll(rememberScrollState())
             .padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
-        // First, not last: at the end of the row it sat past the screen edge on a phone,
-        // exactly when a filter was on and it was wanted.
-        if (filter.narrows) {
-            ClearFiltersChip(onClick = { onChange(filter.cleared()) })
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            CarChip(filter, cars, onChange)
+            if (tracks != null) {
+                FilterMenuChip(
+                    label = labelFor(filter.trackId, tracks, all = stringResource(R.string.filter_all_tracks), missing = stringResource(R.string.filter_removed_track)),
+                    active = filter.trackId != null,
+                    description = stringResource(R.string.filter_by_track),
+                    options = listOf<Pair<Long?, String>>(null to stringResource(R.string.filter_all_tracks)) + tracks.map { it.id to it.label },
+                    selected = filter.trackId,
+                    onSelect = { onChange(filter.copy(trackId = it)) },
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                PeriodChip(filter, onChange)
+            }
         }
-        FilterMenuChip(
-            label = labelFor(filter.vehicleId, cars, all = stringResource(R.string.filter_all_cars), missing = stringResource(R.string.filter_removed_car)),
-            active = filter.vehicleId != null,
-            description = stringResource(R.string.filter_by_car),
-            options = listOf<Pair<Long?, String>>(null to stringResource(R.string.filter_all_cars)) + cars.map { it.id to it.label },
-            selected = filter.vehicleId,
-            onSelect = { onChange(filter.copy(vehicleId = it)) }
-        )
-        if (tracks != null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            if (tracks != null) PeriodChip(filter, onChange)
+            // Order hides nothing, so it is never lit - only the filters are.
             FilterMenuChip(
-                label = labelFor(filter.trackId, tracks, all = stringResource(R.string.filter_all_tracks), missing = stringResource(R.string.filter_removed_track)),
-                active = filter.trackId != null,
-                description = stringResource(R.string.filter_by_track),
-                options = listOf<Pair<Long?, String>>(null to stringResource(R.string.filter_all_tracks)) + tracks.map { it.id to it.label },
-                selected = filter.trackId,
-                onSelect = { onChange(filter.copy(trackId = it)) }
+                label = stringResource(filter.sort.label),
+                active = false,
+                description = stringResource(R.string.filter_sort),
+                options = sorts.map { it to stringResource(it.label) },
+                selected = filter.sort,
+                onSelect = { onChange(filter.copy(sort = it)) },
+                modifier = Modifier.weight(1f)
             )
+            if (filter.narrows) {
+                ClearFiltersChip(onClick = { onChange(filter.cleared()) })
+            }
         }
-        FilterMenuChip(
-            label = stringResource(filter.period.label),
-            active = filter.period != SessionPeriod.ALL,
-            description = stringResource(R.string.filter_by_date),
-            options = SessionPeriod.entries.map { it to stringResource(it.label) },
-            selected = filter.period,
-            onSelect = { onChange(filter.copy(period = it)) }
-        )
-        // Order hides nothing, so it is never lit - only the filters are.
-        FilterMenuChip(
-            label = stringResource(filter.sort.label),
-            active = false,
-            description = stringResource(R.string.filter_sort),
-            options = sorts.map { it to stringResource(it.label) },
-            selected = filter.sort,
-            onSelect = { onChange(filter.copy(sort = it)) }
-        )
     }
+}
+
+@Composable
+private fun RowScope.CarChip(filter: SessionFilter, cars: List<FilterOption>, onChange: (SessionFilter) -> Unit) {
+    FilterMenuChip(
+        label = labelFor(filter.vehicleId, cars, all = stringResource(R.string.filter_all_cars), missing = stringResource(R.string.filter_removed_car)),
+        active = filter.vehicleId != null,
+        description = stringResource(R.string.filter_by_car),
+        options = listOf<Pair<Long?, String>>(null to stringResource(R.string.filter_all_cars)) + cars.map { it.id to it.label },
+        selected = filter.vehicleId,
+        onSelect = { onChange(filter.copy(vehicleId = it)) },
+        modifier = Modifier.weight(1f)
+    )
+}
+
+@Composable
+private fun RowScope.PeriodChip(filter: SessionFilter, onChange: (SessionFilter) -> Unit) {
+    FilterMenuChip(
+        label = stringResource(filter.period.label),
+        active = filter.period != SessionPeriod.ALL,
+        description = stringResource(R.string.filter_by_date),
+        options = SessionPeriod.entries.map { it to stringResource(it.label) },
+        selected = filter.period,
+        onSelect = { onChange(filter.copy(period = it)) },
+        modifier = Modifier.weight(1f)
+    )
 }
 
 /** The chip's text: the chosen option's label, or a stand-in for "any" or a vanished id. */
@@ -140,14 +162,16 @@ private fun <T> FilterMenuChip(
     description: String,
     options: List<Pair<T, String>>,
     selected: T,
-    onSelect: (T) -> Unit
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var open by remember { mutableStateOf(false) }
     val ink = if (active) TrackProTheme.colors.onAccent else TrackProTheme.colors.marking
 
-    Box {
+    Box(modifier) {
         Row(
             modifier = Modifier
+                .fillMaxWidth()
                 .heightIn(min = 40.dp)
                 .clip(TrackProShapes.chip)
                 .background(if (active) TrackProTheme.colors.accent else TrackProTheme.colors.fieldLive)
@@ -161,7 +185,8 @@ private fun <T> FilterMenuChip(
                 style = TrackProType.titleMedium,
                 color = ink,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(2.dp))
             Icon(
@@ -211,21 +236,21 @@ private fun <T> FilterMenuChip(
 /** Resets every filter, keeping the order. */
 @Composable
 private fun ClearFiltersChip(onClick: () -> Unit) {
-    Row(
+    val clear = stringResource(R.string.filter_clear)
+    Box(
         modifier = Modifier
-            .heightIn(min = 40.dp)
+            .size(40.dp)
             .clip(TrackProShapes.chip)
+            .background(TrackProTheme.colors.accentSoft)
             .pressable(onClick = onClick, scale = 0.96f, role = Role.Button, haptic = Haptic.Selection)
-            .padding(horizontal = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically
+            .semantics { contentDescription = clear },
+        contentAlignment = Alignment.Center
     ) {
         Icon(
             Icons.Default.Close,
             contentDescription = null,
-            tint = TrackProTheme.colors.markingDim,
-            modifier = Modifier.size(16.dp)
+            tint = TrackProTheme.colors.accent,
+            modifier = Modifier.size(18.dp)
         )
-        Spacer(Modifier.width(Spacing.xs))
-        Text(stringResource(R.string.filter_clear), style = TrackProType.titleMedium, color = TrackProTheme.colors.markingDim)
     }
 }

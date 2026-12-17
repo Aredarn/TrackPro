@@ -54,6 +54,10 @@ class SyncEngine(
     transaction: suspend (suspend () -> Unit) -> Unit = { it() },
     /** Events the driver joined. Their sessions go up even with sharing off. */
     private val events: () -> List<JoinedEvent> = { emptyList() },
+    /** The full private backup of every session. Null in tests that only exercise leaderboard sync. */
+    private val backup: SessionBackup? = null,
+    /** The driver's preferences, kept in step with the account. Null in tests. */
+    private val settings: SettingsBackup? = null,
 ) {
     private val restore = AccountRestore(api, auth, dao, premade, appVersion, transaction, clock)
 
@@ -95,6 +99,7 @@ class SyncEngine(
         val tally = Tally()
         val garageTally = GarageTally()
         val restoreTally = RestoreTally()
+        val backupTally = BackupTally()
         try {
             restore.dropRestoredDuplicates()
 
@@ -122,6 +127,9 @@ class SyncEngine(
             // After the garage, so restored sessions find their cars. Anything restored is
             // linked as already online, so the upload steps below leave it alone.
             restore.restoreTracks(restoreTally)
+            // Full archives before the leaderboard's laps-only copies: the leaderboard restore
+            // then finds these sessions here and only links them.
+            backup?.restore(backupTally)
             if (sharing) restore.restoreSessions(restoreTally)
             // Restored tracks may be published; read again, or the step below would make them private.
             published = dao.getPublishedTrackIds().toSet()
@@ -134,13 +142,17 @@ class SyncEngine(
             val plans = planSessions(published, ::track, sharing)
             for (plan in plans) attempt(tally) { uploadSession(plan, tally) }
             for (plan in dragPlans) attempt(tally) { uploadDragSession(plan, tally) }
+
+            // Last: archives name their car and track by server id, linked by the steps above.
+            backup?.upload(backupTally)
+            settings?.run(backupTally)
         } catch (e: NetworkException) {
-            return tally.report(garageTally, restoreTally, offline = true, problem = e.message)
+            return tally.report(garageTally, restoreTally, backupTally, offline = true, problem = e.message)
         } catch (e: ApiException) {
             // Only a 401 escapes attempt(): the refresh failed and the driver is now signed out.
-            return tally.report(garageTally, restoreTally, problem = e.message)
+            return tally.report(garageTally, restoreTally, backupTally, problem = e.message)
         }
-        return tally.report(garageTally, restoreTally)
+        return tally.report(garageTally, restoreTally, backupTally)
     }
 
     // ── Planning ──
@@ -288,6 +300,20 @@ class SyncEngine(
             attempt(tally) { ensureUserTrack(info, ApiTrackVisibility.Published) }
         }
 
+        // Every other track the driver built goes up too, Private: the account is their backup,
+        // and a new phone gets them back from it. Ones already linked are handled below.
+        val linked = dao.getLinks(KIND_TRACK).mapTo(mutableSetOf()) { it.localId }
+        for (local in dao.getTracks()) {
+            val trackId = local.trackId
+            if (trackId in published || trackId in linked) continue
+            val info = track(trackId) ?: continue
+            if (info.premadeId != null) continue
+            // A track without two usable points has nothing a timer could use; not worth a
+            // failure on every sync for something the driver never asked to publish.
+            if (PayloadMapper.track(info.track, info.points, ApiTrackVisibility.Private) == null) continue
+            attempt(tally) { ensureUserTrack(info, ApiTrackVisibility.Private) }
+        }
+
         for (link in dao.getLinks(KIND_TRACK)) {
             if (link.localId in published || link.uploadedHash == GarageSync.DELETED_HERE) continue
             val info = track(link.localId)
@@ -425,15 +451,16 @@ class SyncEngine(
     private fun Tally.report(
         garage: GarageTally,
         restored: RestoreTally,
+        backup: BackupTally,
         offline: Boolean = false,
-        problem: String? = this.problem ?: garage.problem ?: restored.problem,
+        problem: String? = this.problem ?: garage.problem ?: restored.problem ?: backup.problem,
     ) = SyncReport(
         finishedAt = clock(),
-        uploaded = uploaded + garage.uploaded,
+        uploaded = uploaded + garage.uploaded + backup.uploaded,
         unchanged = unchanged,
         withdrawn = withdrawn,
-        downloaded = garage.downloaded + restored.downloaded,
-        failed = failed + garage.failed + restored.failed,
+        downloaded = garage.downloaded + restored.downloaded + backup.downloaded,
+        failed = failed + garage.failed + restored.failed + backup.failed,
         problem = problem,
         offline = offline,
     )

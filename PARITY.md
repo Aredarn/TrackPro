@@ -33,11 +33,16 @@ A branch name means it is not merged yet.
 | GPS: Bluetooth / ESP32 receiver | yes | Web Serial only | Browsers have no Bluetooth serial |
 | GPS simulator | yes | yes | |
 | Garage: cars, specs | yes | yes | |
+| Car with only make, model and year backed up to the account | v1.6 | yes | Needs TrackBoard to accept null power and weight (`feature/optional-vehicle-specs` there); until then the server refuses such a car, as before |
+| Electric cars: battery capacity in kWh | v1.6 | no | Stored in the same `fuelCapacity` field, so nothing changes on TrackBoard |
 | Car photo upload | yes | shows only | |
-| Vehicle catalogue picker | `feature/vehicle-picker` | no | |
-| Track builder with road snapping | yes (gates fix on `claude/musing-blackwell-6c3808`) | yes | Android `main` still builds gates along the road until that branch merges |
+| Vehicle catalogue picker, built into the app (`res/raw/vehicle_catalog.json`) | v1.6 | no | |
+| Track builder with road snapping | yes (gates across the road since v1.6) | yes | |
 | Premade tracks | yes | yes | Same names and ids |
+| 37 more premade circuits from OpenStreetMap, Euro-ring filled in | v1.6 | yes | One file: `sync:android` copies `tracks.json` to the web. Built by `shared/tracks/build_tracks.py`; shipped tracks keep their points and ids (`PremadeTracksTest`, `sync.test.ts`). A track seeded with no points gets them on the next start, on both |
 | History, filters, session and lap detail | yes | yes | |
+| Close sessions left open by a crash or closed tab (#26) | v1.6 | yes | Same cases in `InterruptedSessionsTest` and `interruptedSessions.test.ts`. The web skips sessions another tab is still recording (Web Locks) |
+| History filters in a two-by-two grid, calendar-page date tiles, track builder layout | v1.6 | no | Layout only; the texts reach the web through `gen:strings` |
 | Lap against lap overlay | yes | yes | |
 | Drag and track comparison | v1.3 | yes | Shared case: `drag-run.json` (`pull`) |
 | Weather at session start | yes | yes | |
@@ -47,10 +52,15 @@ A branch name means it is not merged yet.
 | Drag leaderboard | v1.4 | yes | |
 | Events | yes | yes | |
 | Profile edit, export, account deletion | yes | no | |
-| Full session backup | `feature/full-backup` | no | Needs `/me/backup` on TrackBoard |
-| Settings backup | `feature/full-backup` | no | |
+| Full session backup | v1.6 | no | Needs `/me/backup` on TrackBoard (on its `master` since PR #29) |
+| Settings backup | v1.6 | no | |
 | Settings: units, language, sunlight, delta reference | yes | yes | |
-| Settings: theme, GPS rate | yes | no | |
+| Settings: GPS rate | yes | no | |
+| Themes: five automotive worlds (racing colours, timing sheet, dyno sheet, workshop manual, the usual), 23 variants, picker in Settings › Theme, sunlight on top of any | v1.6 | yes | Palettes come from `shared/themes/themes.json`, generated with the Kotlin table by `shared/themes/palettes.py`; `ThemePaletteTest` and the web's `themes.test.ts` check both copies and every contrast pair. Fonts (Archivo, Courier Prime, OFL) are bundled on both |
+| Fewer helper sub-texts; explanations in hint boxes (info button, closable tips) | v1.6 | yes | Same strings on both (`*_hint` keys) |
+| Car predictions: drag times, lap time per track, learned from the car's own sessions | v1.6 | no | Pure model in `ai/CarPerformanceModel.kt`; port to the web when it merges (see "On purpose") |
+| Live driving coach: brake calls, line tips, coach map | v1.6 | no | Follows the car's best stored lap on the track; voice is off until chosen. Pure logic in `ai/coach/LiveCoach.kt` |
+| Track mapping logger: M10Q at 25 Hz through the ESP32; centreline, height, bends and width for Assetto Corsa maps | v1.6 | no | Android only, on purpose (see below). Needs the `TrackPro_ESP` firmware on `feature/map-mode`. Not yet run on a real UBX recording or a real ESP32 |
 
 ## On purpose
 
@@ -61,6 +71,8 @@ Differences that are meant to stay:
 - **Stored laps on the web:** rows recorded before the web kept the finish-line fix in the lap it
   closes are repaired when read (`lapTrace`). Android rows never had that gap.
 - **Simulator sessions** stay in the browser that recorded them and are never uploaded, on both.
+- **Car predictions and the live driving coach** (v1.6) are Android-only until the model is ported. They run on the phone, change nothing that is stored or synced, and do not touch the TrackBoard payloads, so the two apps still agree on every shared figure.
+- **Track mapping logger** (v1.6) is Android-only. It reads the ESP32's raw UBX stream over Bluetooth SPP, which browsers cannot open, so a web version would need its own Web Serial reader. It keeps its own tables (`mapping_session` and `mapping_fix`, database versions 12 and 13) that sessions, the TrackBoard payloads and sync never read, and it shares no timing, track-geometry, drag or comparison maths with the web. Its processing is checked against synthetic roads of known shape and height (`TrackProcessingTest`, `TrackWidthTest`), not by `shared/fixtures/`. New text is in both `strings.xml` files as usual.
 
 ## Shared fixtures
 

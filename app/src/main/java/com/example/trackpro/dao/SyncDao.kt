@@ -5,12 +5,15 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import com.example.trackpro.dataClasses.DerivedData
 import com.example.trackpro.dataClasses.DragPublication
+import com.example.trackpro.dataClasses.LapInfoData
 import com.example.trackpro.dataClasses.LapTimeData
 import com.example.trackpro.dataClasses.RawGPSData
 import com.example.trackpro.dataClasses.RemoteLink
 import com.example.trackpro.dataClasses.SectorTimeData
 import com.example.trackpro.dataClasses.SessionData
+import com.example.trackpro.dataClasses.SmoothedGPSData
 import com.example.trackpro.dataClasses.TrackCoordinatesData
 import com.example.trackpro.dataClasses.TrackMainData
 import com.example.trackpro.dataClasses.TrackPublication
@@ -175,6 +178,55 @@ interface SyncDao {
     /** Laps and sectors go with it, by foreign-key cascade. */
     @Query("DELETE FROM session_data WHERE id = :sessionId")
     suspend fun deleteSession(sessionId: Long)
+
+    // ── Full backup ──
+    // Everything one session recorded, for its archive, and the matching inserts to bring an
+    // archive back. Read in id order, which is recorded order, so an archive rebuilt from
+    // restored rows comes out identical to the one it was restored from.
+
+    /** Every session that has finished recording, whatever kind. */
+    @Query("SELECT * FROM session_data WHERE endTime IS NOT NULL ORDER BY id")
+    suspend fun getFinishedSessions(): List<SessionData>
+
+    @Query("SELECT * FROM session_data WHERE startTime = :startTime")
+    suspend fun getSessionsStartingAt(startTime: Long): List<SessionData>
+
+    @Query("SELECT * FROM lap_info_data WHERE lapid IN (:lapIds) ORDER BY lapid, id")
+    suspend fun getLapPoints(lapIds: List<Long>): List<LapInfoData>
+
+    @Query("SELECT * FROM raw_gps_data WHERE sessionid = :sessionId ORDER BY id")
+    suspend fun getRawGpsInOrder(sessionId: Long): List<RawGPSData>
+
+    @Query("SELECT * FROM smoothed_gps_data WHERE sessionid = :sessionId ORDER BY id")
+    suspend fun getSmoothedGps(sessionId: Long): List<SmoothedGPSData>
+
+    @Query("SELECT * FROM derived_data WHERE sessionid = :sessionId ORDER BY id")
+    suspend fun getDerived(sessionId: Int): List<DerivedData>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM drag_publication WHERE sessionId = :sessionId)")
+    suspend fun isDragPublished(sessionId: Long): Boolean
+
+    /** Whether the session holds any GPS at all: raw fixes, or points under its laps. */
+    @Query(
+        """
+        SELECT EXISTS(SELECT 1 FROM raw_gps_data WHERE sessionid = :sessionId)
+            OR EXISTS(SELECT 1 FROM lap_info_data
+                WHERE lapid IN (SELECT id FROM lap_time_data WHERE sessionid = :sessionId))
+        """
+    )
+    suspend fun hasAnyGps(sessionId: Long): Boolean
+
+    @Insert
+    suspend fun insertLapPoints(points: List<LapInfoData>)
+
+    @Insert
+    suspend fun insertRawGps(fixes: List<RawGPSData>)
+
+    @Insert
+    suspend fun insertSmoothedGps(fixes: List<SmoothedGPSData>)
+
+    @Insert
+    suspend fun insertDerived(rows: List<DerivedData>)
 
     /** Forgets every server link. Used when the account they point into is deleted. */
     @Query("DELETE FROM remote_link")

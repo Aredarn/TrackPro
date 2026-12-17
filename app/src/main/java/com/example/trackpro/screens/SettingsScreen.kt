@@ -1,5 +1,6 @@
 package com.example.trackpro.screens
 
+import com.example.trackpro.components.LocalOnChrome
 import com.example.trackpro.R
 import androidx.compose.ui.res.stringResource
 import com.example.trackpro.managerClasses.timeAttackManagers.DeltaReference
@@ -12,6 +13,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.trackpro.components.InfoButton
+import com.example.trackpro.components.InfoHintBox
+import com.example.trackpro.components.pressableRow
+import com.example.trackpro.screens.settings.themeVariantName
+import com.example.trackpro.screens.settings.themeWorldName
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
@@ -50,7 +65,7 @@ import com.example.trackpro.theme.Spacing
 import com.example.trackpro.theme.TrackProType
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onRequestBluetoothPermission: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onRequestBluetoothPermission: () -> Unit, onOpenTheme: () -> Unit = {}) {
     val context = LocalContext.current
     val app = context.applicationContext as TrackProApp
     val gpsSource by app.gpsSource.collectAsState()
@@ -60,6 +75,9 @@ fun SettingsScreen(onBack: () -> Unit, onRequestBluetoothPermission: () -> Unit)
     val useTestServer by app.useTestServer.collectAsState()
     val testServerAddress by app.testServerAddress.collectAsState()
     val sunlight by app.useSunlightContrast.collectAsState()
+    val themeId by app.themeId.collectAsState()
+    val coachVoice by app.coachVoice.collectAsState()
+    val coachMap by app.coachMap.collectAsState()
     val appVersion = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "—"
     }
@@ -137,50 +155,63 @@ fun SettingsScreen(onBack: () -> Unit, onRequestBluetoothPermission: () -> Unit)
 
             // --- Section: Appearance ---
             DashGroup(stringResource(R.string.settings_appearance)) {
-                SettingsToggleRow(
-                    label = stringResource(R.string.settings_sunlight),
-                    valueText = if (sunlight) stringResource(R.string.settings_sunlight_on) else stringResource(R.string.settings_sunlight_off),
-                    valueColor = TrackProTheme.colors.textMuted,
-                    buttonText = if (sunlight) stringResource(R.string.common_on) else stringResource(R.string.common_off),
-                    isActive = sunlight,
-                    onClick = { app.setSunlightContrast(!sunlight) }
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    SettingLinkRow(
+                        label = stringResource(R.string.settings_theme),
+                        value = stringResource(R.string.theme_current, themeWorldName(themeId.world), themeVariantName(themeId)),
+                        onClick = onOpenTheme
+                    )
+                    SettingSwitchRow(
+                        label = stringResource(R.string.settings_sunlight),
+                        hint = stringResource(R.string.settings_sunlight_hint),
+                        checked = sunlight,
+                        onCheckedChange = { app.setSunlightContrast(it) }
+                    )
+                }
+            }
+
+            // --- Section: Driving coach ---
+            DashGroup(stringResource(R.string.settings_coach)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    SettingSwitchRow(
+                        label = stringResource(R.string.settings_coach_voice),
+                        hint = stringResource(R.string.settings_coach_voice_hint),
+                        checked = coachVoice,
+                        onCheckedChange = { app.setCoachVoice(it) }
+                    )
+                    SettingSwitchRow(
+                        label = stringResource(R.string.settings_coach_map),
+                        hint = stringResource(R.string.settings_coach_map_hint),
+                        checked = coachMap,
+                        onCheckedChange = { app.setCoachMap(it) }
+                    )
+                }
             }
 
             // --- Section: Units ---
             DashGroup(stringResource(R.string.settings_units)) {
-                SettingsToggleRow(
+                SettingChoiceRow(
                     label = stringResource(R.string.settings_speed_distance),
-                    valueText = if (useMetric) stringResource(R.string.settings_metric) else stringResource(R.string.settings_imperial),
-                    valueColor = TrackProTheme.colors.textMuted,
-                    buttonText = if (useMetric) stringResource(R.string.settings_use_mph) else stringResource(R.string.settings_use_kmh),
-                    isActive = true,
-                    onClick = { app.setMetricUnits(!useMetric) }
+                    options = listOf(
+                        true to stringResource(R.string.settings_units_metric),
+                        false to stringResource(R.string.settings_units_imperial),
+                    ),
+                    selected = useMetric,
+                    onSelect = { app.setMetricUnits(it) }
                 )
             }
 
             // --- Section: Timing ---
             DashGroup(stringResource(R.string.settings_timing)) {
-                SettingsToggleRow(
+                SettingChoiceRow(
                     label = stringResource(R.string.settings_live_delta),
-                    valueText = if (deltaReference == DeltaReference.TRACK_BEST) {
-                        stringResource(R.string.settings_delta_track)
-                    } else {
-                        stringResource(R.string.settings_delta_session)
-                    },
-                    valueColor = TrackProTheme.colors.textMuted,
-                    buttonText = if (deltaReference == DeltaReference.TRACK_BEST) {
-                        stringResource(R.string.settings_use_session_best)
-                    } else {
-                        stringResource(R.string.settings_use_track_best)
-                    },
-                    isActive = true,
-                    onClick = {
-                        app.setDeltaReference(
-                            if (deltaReference == DeltaReference.TRACK_BEST) DeltaReference.SESSION_BEST
-                            else DeltaReference.TRACK_BEST
-                        )
-                    }
+                    hint = stringResource(R.string.settings_delta_hint),
+                    options = listOf(
+                        DeltaReference.SESSION_BEST to stringResource(R.string.hud_session_best),
+                        DeltaReference.TRACK_BEST to stringResource(R.string.hud_track_best),
+                    ),
+                    selected = deltaReference,
+                    onSelect = { app.setDeltaReference(it) }
                 )
             }
 
@@ -220,22 +251,14 @@ private fun LanguageRow(selected: String, onSelect: (String) -> Unit) {
                 )
             }
         }
-        if (selected == AppLanguage.SYSTEM) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                stringResource(R.string.settings_language_system_hint),
-                style = TrackProType.label,
-                color = TrackProTheme.colors.textMuted
-            )
-        }
     }
 }
 
 @Composable
 private fun GpsSourceRow(selected: GpsProviderType, onSelect: (GpsProviderType) -> Unit) {
     Column {
-        Text(stringResource(R.string.settings_gps_source), style = TrackProType.label, color = TrackProTheme.colors.textPrimary)
-        Spacer(Modifier.height(6.dp))
+        Text(stringResource(R.string.settings_gps_source), style = TrackProType.titleMedium, color = TrackProTheme.colors.textPrimary)
+        Spacer(Modifier.height(Spacing.sm))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
@@ -291,27 +314,16 @@ private fun EspTargetRow(
     onAddressChange: (String) -> Unit
 ) {
     Column {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(stringResource(R.string.settings_esp_target), style = TrackProType.label, color = TrackProTheme.colors.textPrimary)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = if (useTestServer) stringResource(R.string.settings_test_sim) else stringResource(R.string.settings_real_device),
-                    style = TrackProType.body,
-                    color = TrackProTheme.colors.textMuted
-                )
-            }
-            ToggleChip(
-                text = if (useTestServer) stringResource(R.string.settings_use_real) else stringResource(R.string.settings_use_sim),
-                selected = useTestServer,
-                onClick = { onToggle(!useTestServer) },
-                accent = TrackProTheme.colors.accent
-            )
-        }
+        SettingChoiceRow(
+            label = stringResource(R.string.settings_esp_target),
+            hint = stringResource(R.string.settings_esp_hint),
+            options = listOf(
+                false to stringResource(R.string.settings_esp_real),
+                true to stringResource(R.string.settings_esp_sim),
+            ),
+            selected = useTestServer,
+            onSelect = onToggle
+        )
 
         if (useTestServer) {
             Spacer(Modifier.height(Spacing.sm))
@@ -344,68 +356,117 @@ private fun EspTargetRow(
 
 @Composable
 private fun GpsRateRow(selectedHz: Int, confirmedHz: Int?, onSelect: (Int) -> Unit) {
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.settings_gps_rate), style = TrackProType.label, color = TrackProTheme.colors.textPrimary)
-            if (confirmedHz != null) {
-                Text(
-                    text = if (confirmedHz == selectedHz) stringResource(R.string.settings_rate_confirmed) else stringResource(R.string.settings_rate_device, confirmedHz),
-                    style = TrackProType.body.atSize(10.sp),
-                    // A mismatch between requested and confirmed rate is a real problem
-                    // worth flagging, so this is one of the few places color is earned.
-                    color = if (confirmedHz == selectedHz) TrackProTheme.colors.deltaGood
-                            else TrackProTheme.colors.deltaBad
+    SettingChoiceRow(
+        label = stringResource(R.string.settings_gps_rate),
+        hint = stringResource(R.string.settings_rate_hint),
+        options = listOf(5, 10, 20, 25).map { it to "$it Hz" },
+        selected = selectedHz,
+        onSelect = onSelect,
+        status = {
+            when {
+                confirmedHz == null -> Unit
+                // A mismatch between requested and confirmed rate is a real problem, so it
+                // stays on screen; agreement is a quiet check mark.
+                confirmedHz == selectedHz -> Icon(
+                    Icons.Default.CheckCircle,
+                    contentDescription = stringResource(R.string.settings_rate_ok),
+                    tint = TrackProTheme.colors.deltaGood,
+                    modifier = Modifier.size(18.dp)
+                )
+                else -> Text(
+                    stringResource(R.string.settings_rate_device, confirmedHz),
+                    style = TrackProType.label,
+                    color = TrackProTheme.colors.deltaBad
                 )
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-        ) {
-            listOf(5, 10, 20, 25).forEach { hz ->
-                ToggleChip(
-                    text = "$hz Hz",
-                    selected = selectedHz == hz,
-                    onClick = { onSelect(hz) },
-                    modifier = Modifier.weight(1f)
-                )
+    )
+}
+
+/** A boolean setting: its name, an info button with the explanation, and a switch. */
+@Composable
+private fun SettingSwitchRow(label: String, hint: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    var open by rememberSaveable(label) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = TrackProType.titleMedium, color = TrackProTheme.colors.textPrimary, modifier = Modifier.weight(1f, fill = false))
+                InfoButton(expanded = open, onToggle = { open = !open })
+            }
+            Switch(checked = checked, onCheckedChange = onCheckedChange, colors = trackProSwitchColors())
+        }
+        InfoHintBox(visible = open, text = hint)
+    }
+}
+
+/** A setting with a few named choices, set as chips under its name; the explanation behind an info button. */
+@Composable
+private fun <T> SettingChoiceRow(
+    label: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    hint: String? = null,
+    status: (@Composable () -> Unit)? = null,
+) {
+    var open by rememberSaveable(label) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = TrackProType.titleMedium, color = TrackProTheme.colors.textPrimary)
+            if (hint != null) InfoButton(expanded = open, onToggle = { open = !open })
+            Spacer(Modifier.weight(1f))
+            status?.invoke()
+        }
+        if (hint != null) InfoHintBox(visible = open, text = hint)
+        Spacer(Modifier.height(Spacing.sm))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            options.forEach { (value, text) ->
+                ToggleChip(text = text, selected = value == selected, onClick = { onSelect(value) }, modifier = Modifier.weight(1f))
             }
         }
     }
 }
 
-/**
- * A labeled setting with a value line on the left and a single toggle action on the
- * right. The three toggles on this screen (GPS source, theme, units) all used to
- * hand-roll this same Row+Button block.
- */
+/** A row that opens another screen, showing what is chosen there. */
 @Composable
-private fun SettingsToggleRow(
-    label: String,
-    valueText: String,
-    valueColor: Color,
-    buttonText: String,
-    isActive: Boolean,
-    onClick: () -> Unit
-) {
+private fun SettingLinkRow(label: String, value: String, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressableRow(onClick = onClick)
+            .heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
-            Text(label, style = TrackProType.label, color = TrackProTheme.colors.textPrimary)
-            Spacer(Modifier.height(2.dp))
-            Text(valueText, style = TrackProType.body, color = valueColor)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = TrackProType.titleMedium, color = TrackProTheme.colors.textPrimary)
+            Text(value, style = TrackProType.label, color = TrackProTheme.colors.textMuted, maxLines = 1)
         }
-        ToggleChip(
-            text = buttonText,
-            selected = isActive,
-            onClick = onClick,
-            accent = TrackProTheme.colors.accent
-        )
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = TrackProTheme.colors.textMuted)
     }
+}
+
+/** Material's switch in the world's inks: the action colour when on, the raised ground when off. */
+@Composable
+internal fun trackProSwitchColors() = if (LocalOnChrome.current) {
+    // On painted chrome the action colour can be the paint itself (Belgian yellow on yellow), so
+    // the switch takes the chrome's own ink instead.
+    SwitchDefaults.colors(
+        checkedThumbColor = TrackProTheme.colors.shell,
+        checkedTrackColor = TrackProTheme.colors.textPrimary,
+        checkedBorderColor = TrackProTheme.colors.textPrimary,
+        uncheckedThumbColor = TrackProTheme.colors.textMuted,
+        uncheckedTrackColor = TrackProTheme.colors.bgElevated,
+        uncheckedBorderColor = TrackProTheme.colors.textMuted,
+    )
+} else {
+    SwitchDefaults.colors(
+        checkedThumbColor = TrackProTheme.colors.onAccent,
+        checkedTrackColor = TrackProTheme.colors.accent,
+        checkedBorderColor = TrackProTheme.colors.accent,
+        uncheckedThumbColor = TrackProTheme.colors.textMuted,
+        uncheckedTrackColor = TrackProTheme.colors.bgElevated,
+        uncheckedBorderColor = TrackProTheme.colors.sectorLine,
+    )
 }
 
 @Composable

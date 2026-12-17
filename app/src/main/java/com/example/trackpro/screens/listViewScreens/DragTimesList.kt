@@ -30,6 +30,7 @@ import com.example.trackpro.components.ExpandableGroup
 import com.example.trackpro.components.ScreenScaffold
 import com.example.trackpro.components.SectionSwitchHeight
 import com.example.trackpro.components.SessionRow
+import com.example.trackpro.components.SessionKind
 import com.example.trackpro.components.countLabel
 import com.example.trackpro.components.isScrolledUnderChrome
 import com.example.trackpro.extrasForUI.TrackProTheme
@@ -244,7 +245,8 @@ fun ExpandableSessionGroup(
                     subtitle = "${session.manufacturer} ${session.model}",
                     voided = session.voided,
                     onClick = { navController.navigate("graph/${session.sessionId}") },
-                    onLongClick = { pendingDelete = session }
+                    onLongClick = { pendingDelete = session },
+                    kind = SessionKind.Drag
                 )
             }
         }

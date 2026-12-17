@@ -514,7 +514,8 @@ fun DragSessionMapView(
                 mv.getMapAsync { map ->
                     mapRef.value = map
                     map.uiSettings.setAllGesturesEnabled(true)
-                    map.setStyle("https://tiles.openfreemap.org/styles/dark") { style ->
+                    map.uiSettings.setAttributionTintColor(DataVizColors.attributionTint)
+                    map.setStyle(DataVizColors.mapStyleUrl) { style ->
                         styleRef.value = style
                         drawDragSpeedHeatmap(style, gpsData)
                         if (gpsData.isNotEmpty()) fitCameraToDragGps(map, gpsData)
@@ -594,7 +595,9 @@ private fun fitCameraToDragGps(map: MapLibreMap, gps: List<RawGPSData>) {
 private fun LineChart.setupChartStyle() {
     xAxis.apply {
         position = XAxis.XAxisPosition.BOTTOM
-        setDrawGridLines(false)
+        // The dyno world plots on grid paper both ways; the others keep horizontal rules only.
+        setDrawGridLines(DataVizColors.plotGrid)
+        gridColor = android.graphics.Color.parseColor(DataVizColors.chartGrid)
         textColor = android.graphics.Color.parseColor(DataVizColors.chartAxisText)
         textSize = 8f
     }

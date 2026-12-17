@@ -1,5 +1,6 @@
 package com.example.trackpro.managerClasses.utilities
 
+import com.example.trackpro.theme.DataVizColors
 import java.util.Locale
 
 /**
@@ -32,7 +33,18 @@ object SpeedColorUtils {
         Triple(0xEF, 0x4E, 0x3A)  // fast - red     (deltaBad)
     )
 
+    // The same ramp a shade deeper for the pale map the paper worlds use: the bright yellow
+    // midpoint all but vanished against positron tiles.
+    private val paperStops = listOf(
+        Triple(0x1E, 0x8E, 0x4F),
+        Triple(0x6A, 0x96, 0x1C),
+        Triple(0xC2, 0x96, 0x00),
+        Triple(0xD5, 0x6B, 0x0E),
+        Triple(0xC6, 0x30, 0x1F)
+    )
+
     fun speedToHex(t: Float): String {
+        val stops = if (DataVizColors.mapIsLight) paperStops else this.stops
         val clamped = t.coerceIn(0f, 1f)
         // Position within the ramp, then linearly interpolate between the two
         // neighbouring stops.

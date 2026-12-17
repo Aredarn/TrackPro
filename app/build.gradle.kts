@@ -25,8 +25,8 @@ android {
         applicationId = "com.example.trackpro"
         minSdk = 26
         targetSdk = 34 // intentionally behind compileSdk 35, not yet verified against Android 15 behavior changes
-        versionCode = 5
-        versionName = "1.5"
+        versionCode = 6
+        versionName = "1.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -90,7 +90,10 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         // Cases the web app runs too; see PARITY.md.
-        unitTests.all { it.systemProperty("trackpro.fixtures", rootProject.file("shared/fixtures").absolutePath) }
+        unitTests.all {
+            it.systemProperty("trackpro.fixtures", rootProject.file("shared/fixtures").absolutePath)
+            it.systemProperty("trackpro.themes", rootProject.file("shared/themes").absolutePath)
+        }
     }
 
 }

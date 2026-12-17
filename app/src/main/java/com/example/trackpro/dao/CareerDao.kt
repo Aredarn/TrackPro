@@ -17,6 +17,10 @@ interface CareerDao {
     @Query("SELECT * FROM session_data")
     fun observeSessions(): Flow<List<SessionData>>
 
+    /** A car's kept sessions, newest first. Voided ones are what the driver threw away. */
+    @Query("SELECT * FROM session_data WHERE vehicleId = :vehicleId AND voided = 0 ORDER BY startTime DESC")
+    suspend fun sessionsForVehicle(vehicleId: Long): List<SessionData>
+
     @Query("SELECT * FROM lap_time_data")
     fun observeLaps(): Flow<List<LapTimeData>>
 

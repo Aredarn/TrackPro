@@ -19,6 +19,10 @@ interface TrackMainDataDAO {
     @Query("SELECT trackName FROM track_main_data")
     suspend fun getAllTrackNames(): List<String>
 
+    /** Tracks with no points at all, which the premade seeder may fill in. */
+    @Query("SELECT * FROM track_main_data WHERE trackId NOT IN (SELECT DISTINCT trackId FROM track_coordinates_data)")
+    suspend fun getTracksWithoutPoints(): List<TrackMainData>
+
     @Query("Select * from track_main_data where trackId =:trackId")
     fun getTrack(trackId: Long): Flow<TrackMainData>
 

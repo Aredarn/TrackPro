@@ -229,6 +229,20 @@ class PayloadMapperTest {
         assertNull(PayloadMapper.vehicle(vehicle(manufacturer = "  ")))
     }
 
+    @Test
+    fun `a car with only its make, model and year is still sent, without power or weight`() {
+        // The car form keeps 0 for a field left empty.
+        val bare = vehicle(torque = null, topSpeed = null).copy(horsepower = 0, weight = 0.0, acceleration = null, fuelCapacity = null)
+
+        val body = PayloadMapper.vehicle(bare)!!
+
+        assertEquals("911 GT3", body.model)
+        assertEquals(2023, body.year)
+        assertNull(body.horsepower)
+        assertNull(body.weight)
+        assertNull(body.torque)
+    }
+
     // ── Change detection ──
 
     @Test

@@ -56,6 +56,7 @@ import com.example.trackpro.screens.garage.CarBackupStrip
 import com.example.trackpro.screens.garage.CarBests
 import com.example.trackpro.screens.garage.CarDeleteRow
 import com.example.trackpro.screens.garage.CarPhotoSection
+import com.example.trackpro.screens.garage.CarPredictions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -161,6 +162,8 @@ fun CarViewScreen(
                     }
                 }
 
+                item(key = "predictions") { CarPredictions(vehicle) }
+
                 item(key = "specs") {
                     SectionTitle(stringResource(R.string.car_specs))
                     Column(Modifier.padding(horizontal = Spacing.gutter)) {
@@ -169,7 +172,10 @@ fun CarViewScreen(
                                 stringResource(R.string.car_engine) to specLabel(vehicle.engineType),
                                 stringResource(R.string.car_transmission) to specLabel(vehicle.transmission),
                                 stringResource(R.string.car_fuel) to specLabel(vehicle.fuelType),
-                                vehicle.fuelCapacity?.let { stringResource(R.string.car_fuel_capacity) to "$it L" },
+                                vehicle.fuelCapacity?.let {
+                                    if (vehicle.fuelType == "Electric") stringResource(R.string.car_battery_capacity) to "$it kWh"
+                                    else stringResource(R.string.car_fuel_capacity) to "$it L"
+                                },
                                 vehicle.suspensionType?.let { stringResource(R.string.car_suspension) to specLabel(it) },
                                 stringResource(R.string.car_tyres) to specLabel(vehicle.tireType),
                             )
