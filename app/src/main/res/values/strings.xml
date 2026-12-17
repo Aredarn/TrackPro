@@ -955,6 +955,10 @@
     <string name="mapping_default_name">Mapping %1$s</string>
 
     <!-- Track builder -->
+    <!-- The web's track builder still uses these three. -->
+    <string name="builder_unnamed">Unnamed track</string>
+    <string name="builder_stop_recording">Stop recording</string>
+    <string name="builder_details">Track Details</string>
     <string name="builder_mode_draw">Draw on map</string>
     <string name="builder_name_prompt">Name your track</string>
     <string name="builder_name_prompt_hint">Name, country and timing mode. Needed before saving.</string>

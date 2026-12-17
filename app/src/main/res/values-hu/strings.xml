@@ -955,6 +955,10 @@
     <string name="mapping_default_name">Térképezés %1$s</string>
 
     <!-- Track builder -->
+    <!-- The web's track builder still uses these three. -->
+    <string name="builder_unnamed">Névtelen pálya</string>
+    <string name="builder_stop_recording">Rögzítés leállítása</string>
+    <string name="builder_details">Pálya adatai</string>
     <string name="builder_mode_draw">Rajzolás térképen</string>
     <string name="builder_name_prompt">Nevezd el a pályát</string>
     <string name="builder_name_prompt_hint">Név, ország és időmérési mód. Mentés előtt kell.</string>
