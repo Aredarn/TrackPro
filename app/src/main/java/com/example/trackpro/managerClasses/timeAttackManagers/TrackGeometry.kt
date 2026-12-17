@@ -1,10 +1,13 @@
 package com.example.trackpro.managerClasses.timeAttackManagers
 
 import android.util.Log
+import com.example.trackpro.dataClasses.LatLonOffset
 import com.example.trackpro.dataClasses.RawGPSData
 import com.example.trackpro.dataClasses.TrackCoordinatesData
 import com.example.trackpro.managerClasses.utilities.haversineDistance
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.sqrt
 
 object TrackGeometry {
@@ -13,6 +16,19 @@ object TrackGeometry {
     private const val METERS_PER_DEGREE_LATITUDE = 111320.0
     private const val SPRINT_GATE_WIDTH_METERS = 80.0
     private const val SPRINT_BACKUP_MAX_GAP_M = 80.0
+    private const val GATE_DIRECTION_POINTS = 5
+    /**
+     * Points closer to a gate than this say nothing about the road's direction. A live recording
+     * usually starts parked, so the first fixes are GPS jitter around one spot.
+     */
+    private const val GATE_DIRECTION_MIN_DISTANCE_M = 5.0
+    /**
+     * The widest gap a manually built path may have. A gate takes its direction from the points
+     * either side of it, so those have to be close enough to describe the road at the gate.
+     */
+    private const val MAX_POINT_SPACING_M = 10.0
+    /** Stays under what TrackBoard accepts for one track, however long the route. */
+    private const val MAX_DENSE_POINTS = 15_000
 
     data class Vector(val x: Double, val y: Double) {
         operator fun plus(v: Vector) = Vector(x + v.x, y + v.y)
@@ -55,10 +71,9 @@ object TrackGeometry {
         prev.timestamp + fraction.coerceIn(0.0, 1.0) * (curr.timestamp - prev.timestamp)
 
     fun calculateFinishLine(track: List<TrackCoordinatesData>): List<TrackCoordinatesData> {
-        val startPoint = track.find { it.isStartPoint } ?: run {
-            Log.w(TAG, "No start point found, using first two points")
-            return if (track.size >= 2) listOf(track[0], track[1]) else track
-        }
+        // Tracks saved before the builder marked a start have none, and those began at their
+        // first point. Their rows stay as they are: the start flag is part of timingFingerprint.
+        val startPoint = track.find { it.isStartPoint } ?: track.firstOrNull() ?: return track
 
         return buildGateLine(track, startPoint, idBase = -1) ?: run {
             Log.w(TAG, "Not enough points near start")
@@ -122,6 +137,71 @@ object TrackGeometry {
         }
     }
 
+    /** A copy of [points] ready to save: the first one is the start, and only that one. */
+    fun withStartPoint(points: List<TrackCoordinatesData>): List<TrackCoordinatesData> =
+        points.mapIndexed { index, point -> point.copy(isStartPoint = index == 0) }
+
+    /**
+     * The path of a manually built track: [start], then each routed leg in turn, with repeats
+     * dropped and no gap over [MAX_POINT_SPACING_M]. [sectorWaypoints] holds waypoint indices in
+     * sector order; waypoint 0 is [start] and waypoint n is the end of leg n-1.
+     */
+    fun buildManualPath(
+        start: LatLonOffset,
+        legs: List<List<LatLonOffset>>,
+        sectorWaypoints: List<Int>
+    ): List<TrackCoordinatesData> {
+        fun sectorIdxFor(waypointIdx: Int): Int? =
+            sectorWaypoints.indexOf(waypointIdx).takeIf { it >= 0 }
+
+        val path = mutableListOf<TrackCoordinatesData>()
+        fun add(point: LatLonOffset, sector: Int?) {
+            val last = path.lastOrNull()
+            if (last == null || last.latitude != point.lat || last.longitude != point.lon) {
+                path += TrackCoordinatesData(
+                    trackId = 0L,
+                    latitude = point.lat,
+                    longitude = point.lon,
+                    altitude = null,
+                    isSectorPoint = sector != null,
+                    sectorIndex = sector
+                )
+            } else if (sector != null && !last.isSectorPoint) {
+                // The repeat is dropped, but the sector marked on it is not.
+                path[path.lastIndex] = last.copy(isSectorPoint = true, sectorIndex = sector)
+            }
+        }
+
+        add(start, sectorIdxFor(0))
+        legs.forEachIndexed { legIdx, leg ->
+            leg.forEachIndexed { i, point ->
+                add(point, if (i == leg.lastIndex) sectorIdxFor(legIdx + 1) else null)
+            }
+        }
+        return densifyPath(path)
+    }
+
+    /** [path] with plain points added along its straights, so no two are far apart. */
+    private fun densifyPath(path: List<TrackCoordinatesData>): List<TrackCoordinatesData> {
+        val gaps = path.zipWithNext { a, b ->
+            haversineDistance(a.latitude, a.longitude, b.latitude, b.longitude)
+        }
+        val spacing = max(MAX_POINT_SPACING_M, gaps.sum() / MAX_DENSE_POINTS)
+
+        return path.flatMapIndexed { i, point ->
+            val next = path.getOrNull(i + 1) ?: return@flatMapIndexed listOf(point)
+            val steps = ceil(gaps[i] / spacing).toInt()
+            listOf(point) + (1 until steps).map { step ->
+                point.copy(
+                    latitude = point.latitude + (next.latitude - point.latitude) * step / steps,
+                    longitude = point.longitude + (next.longitude - point.longitude) * step / steps,
+                    isSectorPoint = false,
+                    sectorIndex = null
+                )
+            }
+        }
+    }
+
     /**
      * Builds a perpendicular gate line through [atPoint], oriented to the track's local
      * direction of travel around it (same construction as the finish/sector lines), or null
@@ -132,15 +212,28 @@ object TrackGeometry {
         atPoint: TrackCoordinatesData,
         idBase: Long
     ): List<TrackCoordinatesData>? {
-        val nearbyPoints = track.filter {
-            it.id in (atPoint.id - 5)..(atPoint.id + 5) && it.id != atPoint.id
-        }.take(10)
+        fun nearestMoved(side: List<TrackCoordinatesData>) = side.asSequence()
+            .filter {
+                haversineDistance(atPoint.latitude, atPoint.longitude, it.latitude, it.longitude) >=
+                        GATE_DIRECTION_MIN_DISTANCE_M
+            }
+            .take(GATE_DIRECTION_POINTS)
+            .toList()
 
-        if (nearbyPoints.isEmpty()) return null
+        fun sumOfOffsets(points: List<TrackCoordinatesData>) =
+            points.fold(Vector(0.0, 0.0)) { acc, point ->
+                acc + Vector(point.longitude - atPoint.longitude, point.latitude - atPoint.latitude)
+            }
 
-        val avgDirection = nearbyPoints.fold(Vector(0.0, 0.0)) { acc, point ->
-            acc + Vector(point.longitude - atPoint.longitude, point.latitude - atPoint.latitude)
-        } * (1.0 / nearbyPoints.size)
+        val index = track.indexOf(atPoint)
+        val ahead = nearestMoved(track.subList(index + 1, track.size))
+        val behind = nearestMoved(track.subList(0, index).asReversed())
+        if (ahead.isEmpty() && behind.isEmpty()) return null
+
+        // Points behind count backwards. Added as they are, the two sides cancel out on a straight.
+        val avgDirection = (sumOfOffsets(ahead) - sumOfOffsets(behind)) *
+                (1.0 / (ahead.size + behind.size))
+        if (avgDirection.length() == 0.0) return null
 
         val perpendicular = Vector(-avgDirection.y, avgDirection.x).normalized()
         val lineLength = FINISH_LINE_WIDTH_METERS / METERS_PER_DEGREE_LATITUDE

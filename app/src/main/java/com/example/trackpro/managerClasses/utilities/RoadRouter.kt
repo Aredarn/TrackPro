@@ -26,8 +26,15 @@ object RoadRouter {
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    /** A routed leg, plus whether it actually came from the router or is a straight-line fallback. */
-    data class RouteResult(val points: List<LatLonOffset>, val isRouted: Boolean)
+    /**
+     * A routed leg, plus whether it actually came from the router or is a straight-line fallback.
+     * [snappedFrom] is the road's nearest point to where the leg was asked to start, when routed.
+     */
+    data class RouteResult(
+        val points: List<LatLonOffset>,
+        val isRouted: Boolean,
+        val snappedFrom: LatLonOffset? = null
+    )
 
     /**
      * Routes from [from] to [to] along drivable roads. Returns the polyline *excluding* the
@@ -83,7 +90,7 @@ object RoadRouter {
 
                     // Drop the first point: it's the snapped equivalent of `from`, which the
                     // previous leg already contributed.
-                    RouteResult(points.drop(1), isRouted = true)
+                    RouteResult(points.drop(1), isRouted = true, snappedFrom = points.first())
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Routing error, falling back to straight line: ${e.message}")

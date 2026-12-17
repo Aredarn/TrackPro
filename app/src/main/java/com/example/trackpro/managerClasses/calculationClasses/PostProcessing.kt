@@ -139,22 +139,8 @@ class PostProcessing(val database: ESPDatabase) {
         val actualStartIndex = if (startPointIndex != -1) startPointIndex else 0
 
         // Step 4: For LAP tracks only - detect lap completion
-        val startPoint = distanceFiltered[actualStartIndex]
-        var lapEndIndex: Int? = null
-
-        if (isLapTrack) {
-            for (index in (actualStartIndex + 1) until distanceFiltered.size) {
-                val point = distanceFiltered[index]
-                val distanceFromStart = haversineDistance(
-                    startPoint.latitude, startPoint.longitude,
-                    point.latitude, point.longitude
-                )
-                if (distanceFromStart <= lapThreshold) {
-                    lapEndIndex = index
-                    break
-                }
-            }
-        }
+        val lapEndIndex =
+            if (isLapTrack) findLapEnd(distanceFiltered, actualStartIndex, lapThreshold) else null
 
         // Step 5: Extract the final track path
         val finalProcessedList = if (lapEndIndex != null) {
@@ -168,5 +154,30 @@ class PostProcessing(val database: ESPDatabase) {
         Log.d("ProcessTrack", "Processed ${finalProcessedList.size} points (Start: $actualStartIndex, End: $lapEndIndex)")
 
         return finalProcessedList
+    }
+
+    companion object {
+        /**
+         * Where the lap from [startIndex] closes: the first point back within [lapThreshold]
+         * metres of the start, once the path has left that circle. The points just after the
+         * start are inside it too, and they are not the end of a lap.
+         */
+        internal fun findLapEnd(
+            points: List<TrackCoordinatesData>,
+            startIndex: Int,
+            lapThreshold: Double
+        ): Int? {
+            val start = points[startIndex]
+            var leftStart = false
+            for (index in (startIndex + 1) until points.size) {
+                val distanceFromStart = haversineDistance(
+                    start.latitude, start.longitude,
+                    points[index].latitude, points[index].longitude
+                )
+                if (distanceFromStart > lapThreshold) leftStart = true
+                else if (leftStart) return index
+            }
+            return null
+        }
     }
 }

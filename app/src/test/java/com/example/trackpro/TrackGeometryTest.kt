@@ -1,8 +1,10 @@
 package com.example.trackpro
 
+import com.example.trackpro.dataClasses.LatLonOffset
 import com.example.trackpro.dataClasses.RawGPSData
 import com.example.trackpro.dataClasses.TrackCoordinatesData
 import com.example.trackpro.managerClasses.timeAttackManagers.TrackGeometry
+import com.example.trackpro.managerClasses.utilities.haversineDistance
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -39,6 +41,30 @@ class TrackGeometryTest {
             isSectorPoint = true,
             sectorIndex = sectorIndex
         )
+
+    // A road running east along latitude 47, in metres from its first point.
+    private fun roadAt(eastM: Double, northM: Double = 0.0) = LatLonOffset(
+        lat = 47.0 + northM / 111320.0,
+        lon = 19.0 + eastM / 75900.0
+    )
+
+    private fun road(vararg eastM: Double) = eastM.map { roadAt(it) }
+
+    /** The points as they come back from the database after saving. */
+    private fun saved(points: List<TrackCoordinatesData>) =
+        TrackGeometry.withStartPoint(points).mapIndexed { i, p -> p.copy(id = i + 1L) }
+
+    private fun fixAt(point: LatLonOffset) = gpsPoint(point.lat, point.lon)
+
+    private fun assertCarOnTheRoadCrosses(
+        fromEastM: Double,
+        toEastM: Double,
+        gate: List<TrackCoordinatesData>
+    ) {
+        val crossing = TrackGeometry.checkLineCrossing(fixAt(roadAt(fromEastM)), fixAt(roadAt(toEastM)), gate)
+        assertNotNull("a car on the road should cross the gate", crossing)
+        assertTrue(crossing!!.isForward)
+    }
 
     // ─────────────────────────────────────────────
     // checkLineCrossing basics
@@ -176,7 +202,7 @@ class TrackGeometryTest {
     // ─────────────────────────────────────────────
 
     @Test
-    fun `calculateFinishLine falls back to first two points when no start point is marked`() {
+    fun `calculateFinishLine treats the first point as the start when none is marked`() {
         val track = listOf(
             trackPoint(1, 47.0, 19.0000),
             trackPoint(2, 47.0, 19.0001),
@@ -185,7 +211,137 @@ class TrackGeometryTest {
 
         val finishLine = TrackGeometry.calculateFinishLine(track)
 
-        assertEquals(listOf(track[0], track[1]), finishLine)
+        assertEquals(2, finishLine.size)
+        assertEquals(19.0, finishLine.map { it.longitude }.average(), 1e-9)
+        assertCarOnTheRoadCrosses(-5.0, 5.0, finishLine)
+    }
+
+    @Test
+    fun `calculateFinishLine ignores the fixes of a car parked at the start`() {
+        // Jitter that alone would point north, then the car drives off east.
+        val parked = (0..20).map { i ->
+            val jitter = roadAt(0.0, northM = (i % 3) * 0.4)
+            trackPoint(i + 1L, jitter.lat, jitter.lon)
+        }
+        val drive = (1..10).map { i ->
+            val p = roadAt(i * 3.0)
+            trackPoint(100L + i, p.lat, p.lon)
+        }
+
+        val finishLine = TrackGeometry.calculateFinishLine(parked + drive)
+
+        assertCarOnTheRoadCrosses(-5.0, 5.0, finishLine)
+    }
+
+    @Test
+    fun `calculateFinishLine stays finite when every point is in the same place`() {
+        val track = (1L..4L).map { trackPoint(it, 47.0, 19.0) }
+
+        TrackGeometry.calculateFinishLine(track).forEach {
+            assertTrue(it.latitude.isFinite() && it.longitude.isFinite())
+        }
+    }
+
+    @Test
+    fun `calculateFinishLine returns an empty line for an empty track`() {
+        assertTrue(TrackGeometry.calculateFinishLine(emptyList()).isEmpty())
+    }
+
+    // ─────────────────────────────────────────────
+    // Tracks as the builder saves them
+    // ─────────────────────────────────────────────
+
+    @Test
+    fun `withStartPoint marks the first point and only that one`() {
+        val points = listOf(
+            trackPoint(1, 47.0, 19.0000),
+            trackPoint(2, 47.0, 19.0001, isStart = true),
+            trackPoint(3, 47.0, 19.0002)
+        )
+
+        assertEquals(listOf(true, false, false), TrackGeometry.withStartPoint(points).map { it.isStartPoint })
+    }
+
+    @Test
+    fun `a manually built circuit gets a start gate across the road`() {
+        val path = TrackGeometry.buildManualPath(
+            start = roadAt(0.0),
+            legs = listOf(road(500.0), listOf(roadAt(500.0, 300.0)), listOf(roadAt(0.0, 300.0), roadAt(0.0))),
+            sectorWaypoints = emptyList()
+        )
+
+        val finishLine = TrackGeometry.calculateFinishLine(saved(path))
+
+        assertCarOnTheRoadCrosses(-5.0, 5.0, finishLine)
+    }
+
+    @Test
+    fun `buildManualPath starts at the given start and ends at the last routed point`() {
+        val path = TrackGeometry.buildManualPath(roadAt(3.0), listOf(road(8.0, 12.0)), emptyList())
+
+        assertEquals(roadAt(3.0).lon, path.first().longitude, 1e-12)
+        assertEquals(roadAt(12.0).lon, path.last().longitude, 1e-12)
+    }
+
+    @Test
+    fun `buildManualPath leaves no gap over 10 m and keeps every routed point`() {
+        val routed = road(95.0, 100.0, 437.0)
+
+        val path = TrackGeometry.buildManualPath(roadAt(0.0), listOf(routed), emptyList())
+
+        path.zipWithNext { a, b ->
+            assertTrue(haversineDistance(a.latitude, a.longitude, b.latitude, b.longitude) <= 10.01)
+        }
+        routed.forEach { point -> assertTrue(path.any { it.longitude == point.lon }) }
+    }
+
+    @Test
+    fun `buildManualPath leaves a path alone when it is already close together`() {
+        val path = TrackGeometry.buildManualPath(roadAt(0.0), listOf(road(5.0, 10.0)), emptyList())
+
+        assertEquals(3, path.size)
+    }
+
+    @Test
+    fun `buildManualPath drops consecutive identical points`() {
+        val path = TrackGeometry.buildManualPath(
+            roadAt(0.0),
+            listOf(road(0.0, 5.0, 5.0), road(5.0, 9.0)),
+            emptyList()
+        )
+
+        assertEquals(listOf(roadAt(0.0).lon, roadAt(5.0).lon, roadAt(9.0).lon), path.map { it.longitude })
+    }
+
+    @Test
+    fun `buildManualPath keeps a sector marked on a point it drops as a repeat`() {
+        val path = TrackGeometry.buildManualPath(
+            roadAt(0.0),
+            listOf(road(5.0), road(5.0), road(9.0)),
+            sectorWaypoints = listOf(2)
+        )
+
+        assertEquals(listOf(false, true, false), path.map { it.isSectorPoint })
+    }
+
+    @Test
+    fun `buildManualPath puts sectors on the leg ends and none on added points`() {
+        val path = TrackGeometry.buildManualPath(
+            roadAt(0.0),
+            listOf(road(100.0), road(200.0), road(300.0)),
+            sectorWaypoints = listOf(2, 1)
+        )
+
+        val marked = path.filter { it.isSectorPoint }
+        assertEquals(listOf(roadAt(100.0).lon, roadAt(200.0).lon), marked.map { it.longitude })
+        assertEquals(listOf(1, 0), marked.map { it.sectorIndex })
+    }
+
+    @Test
+    fun `buildManualPath stays within what TrackBoard takes on a very long route`() {
+        val path = TrackGeometry.buildManualPath(roadAt(0.0), listOf(road(400_000.0)), emptyList())
+
+        assertTrue(path.size <= 15_001)
     }
 
     // ─────────────────────────────────────────────
@@ -253,6 +409,41 @@ class TrackGeometryTest {
         val secondGateLon = sectorLines[1].map { it.longitude }.average()
         assertEquals(19.0004, firstGateLon, 0.00001)
         assertEquals(19.0002, secondGateLon, 0.00001)
+    }
+
+    @Test
+    fun `a sector gate mid-way along a straight lies across the road`() {
+        val track = (0..100).map { i ->
+            val p = roadAt(i * 10.0)
+            if (i == 50) sectorPoint(i + 1L, p.lat, p.lon, sectorIndex = 0) else trackPoint(i + 1L, p.lat, p.lon)
+        }
+
+        val gate = TrackGeometry.calculateSectorLines(track).single()
+
+        assertCarOnTheRoadCrosses(495.0, 505.0, gate)
+    }
+
+    @Test
+    fun `a sector gate takes its direction from the points behind it at the end of a track`() {
+        val track = (0..10).map { i ->
+            val p = roadAt(i * 10.0)
+            if (i == 10) sectorPoint(i + 1L, p.lat, p.lon, sectorIndex = 0) else trackPoint(i + 1L, p.lat, p.lon)
+        }
+
+        val gate = TrackGeometry.calculateSectorLines(track).single()
+
+        assertCarOnTheRoadCrosses(95.0, 105.0, gate)
+    }
+
+    @Test
+    fun `a sector with no direction to go on is left out rather than given a NaN gate`() {
+        val track = listOf(
+            trackPoint(1, 47.0, 19.0),
+            sectorPoint(2, 47.0, 19.0, sectorIndex = 0),
+            trackPoint(3, 47.0, 19.0)
+        )
+
+        assertTrue(TrackGeometry.calculateSectorLines(track).isEmpty())
     }
 
     // ─────────────────────────────────────────────
