@@ -129,7 +129,8 @@ class OkHttpTrackBoardApi(
     /** Read on every call, so a changed server address in Settings applies immediately. */
     private val baseUrl: () -> String?,
     private val client: OkHttpClient = defaultClient(),
-) : TrackBoardApi, TrackBoardAccountApi, TrackBoardEventsApi, TrackBoardVehicleSpecsApi {
+) : TrackBoardApi, TrackBoardAccountApi, TrackBoardEventsApi, TrackBoardVehicleSpecsApi,
+    TrackBoardBackupApi, TrackBoardSettingsApi {
 
     override suspend fun register(request: RegisterRequest): AuthResponse =
         send("POST", "auth/register", null, request, RegisterRequest.serializer(), AuthResponse.serializer())
@@ -341,6 +342,69 @@ class OkHttpTrackBoardApi(
     /** A query value: the path is joined as a string in [resolve], so it is escaped here. */
     private fun q(value: String): String = java.net.URLEncoder.encode(value.trim(), "UTF-8")
 
+    // ── Backup ──
+
+    override suspend fun requestArchiveUpload(accessToken: String, id: String, sizeBytes: Long): ArchiveUploadTarget =
+        send(
+            "POST", "me/backup/sessions/$id/upload", accessToken,
+            ArchiveUploadRequest(sizeBytes), ArchiveUploadRequest.serializer(), ArchiveUploadTarget.serializer()
+        )
+
+    override suspend fun uploadArchive(url: String, bytes: ByteArray) {
+        val target = url.toHttpUrlOrNull() ?: throw NetworkException("The server returned an unusable upload address.")
+        external(Request.Builder().url(target).put(bytes.toRequestBody(GZIP)).build()).use { response ->
+            if (!response.isSuccessful) {
+                throw ApiException(response.code, "Backup storage refused the upload (${response.code}).")
+            }
+        }
+    }
+
+    override suspend fun commitArchive(accessToken: String, id: String, body: ArchiveCommit): BackupSession =
+        send("PUT", "me/backup/sessions/$id", accessToken, body, ArchiveCommit.serializer(), BackupSession.serializer())
+
+    override suspend fun listArchives(accessToken: String, page: Int, pageSize: Int): BackupSessionPage =
+        get("me/backup/sessions?page=$page&pageSize=$pageSize", accessToken, BackupSessionPage.serializer())
+
+    override suspend fun archiveDownload(accessToken: String, id: String): ArchiveDownload? =
+        call("GET", "me/backup/sessions/$id/download", accessToken, null).use { response ->
+            if (response.code == 404) return@use null
+            response.requireSuccess()
+            json.decodeFromString(ArchiveDownload.serializer(), response.bodyText())
+        }
+
+    override suspend fun downloadArchive(url: String): ByteArray? {
+        val target = url.toHttpUrlOrNull() ?: return null
+        return external(Request.Builder().url(target).get().build()).use { response ->
+            when {
+                response.code == 404 || response.code == 400 -> null
+                !response.isSuccessful -> throw NetworkException("Could not download a backup (${response.code}).")
+                else -> response.body?.bytes()
+            }
+        }
+    }
+
+    override suspend fun deleteArchive(accessToken: String, id: String) {
+        call("DELETE", "me/backup/sessions/$id", accessToken, null).use { response ->
+            if (response.code != 404) response.requireSuccess()
+        }
+    }
+
+    override suspend fun getSettings(accessToken: String): SettingsDocument? =
+        call("GET", "me/backup/settings", accessToken, null).use { response ->
+            if (response.code == 404) {
+                // Two different 404s: "no settings stored yet", and a server without the backup
+                // at all. Only the second is an error; it surfaces on the PUT that follows.
+                return@use null
+            }
+            response.requireSuccess()
+            json.decodeFromString(SettingsDocument.serializer(), response.bodyText())
+        }
+
+    override suspend fun putSettings(accessToken: String, body: SettingsWrite) {
+        call("PUT", "me/backup/settings", accessToken, encode(SettingsWrite.serializer(), body))
+            .use { it.requireSuccess() }
+    }
+
     // ── Plumbing ──
 
     private suspend fun <Res> get(path: String, accessToken: String, serializer: KSerializer<Res>): Res =
@@ -349,12 +413,12 @@ class OkHttpTrackBoardApi(
             json.decodeFromString(serializer, response.bodyText())
         }
 
-    /** A request to a host other than the TrackBoard API: photo storage. Never carries our token. */
+    /** A request to a host other than the TrackBoard API: photo or backup storage. Never carries our token. */
     private suspend fun external(request: Request): Response = withContext(Dispatchers.IO) {
         try {
             client.newCall(request).execute()
         } catch (e: IOException) {
-            throw NetworkException("Could not reach photo storage.", e)
+            throw NetworkException("Could not reach cloud storage.", e)
         }
     }
 
@@ -414,6 +478,7 @@ class OkHttpTrackBoardApi(
 
     companion object {
         private val JSON = "application/json".toMediaType()
+        private val GZIP = "application/gzip".toMediaType()
 
         /** Unknown fields are expected: the app reads only what it needs from each response. */
         internal val json = Json {

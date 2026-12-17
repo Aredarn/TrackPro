@@ -30,8 +30,8 @@ class MessageTextTest {
     fun `captured parts are carried over and translated again`() {
         Locale.setDefault(Locale("hu", "HU"))
         assertEquals(
-            "A(z) Lexus IS200 fotóját nem sikerült szinkronizálni: Nem sikerült elérni a fotótárat.",
-            MessageText.localize("The photo of Lexus IS200 could not be synced: Could not reach photo storage.")
+            "A(z) Lexus IS200 fotóját nem sikerült szinkronizálni: Nem sikerült elérni a felhőtárhelyet.",
+            MessageText.localize("The photo of Lexus IS200 could not be synced: Could not reach cloud storage.")
         )
     }
 

@@ -3,6 +3,7 @@ package com.example.trackpro.dataClasses
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 @Entity(
     tableName = "session_data",
@@ -15,6 +16,7 @@ import androidx.room.PrimaryKey
     indices = [Index("vehicleId"), Index("trackId")]
 
 )
+@Serializable
 data class SessionData(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,

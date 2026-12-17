@@ -663,7 +663,7 @@
         <item quantity="other">%d pilóta közül</item>
     </plurals>
     <string name="account_optional">Nem kötelező fiók</string>
-    <string name="account_benefit_backup">A garázsod, a pályáid és a megosztott meneteid mentve, és új telefonon visszaállítva</string>
+    <string name="account_benefit_backup">A garázsod, a pályáid és minden meneted a GPS-adatokkal együtt, privátan mentve, és új telefonon visszaállítva</string>
     <string name="account_benefit_rank">A helyezésed minden pálya ranglistáján, az egyéni csúcsod mellett</string>
     <string name="account_benefit_optional">Nem kötelező. A rögzítéshez soha nem kell fiók vagy internet</string>
     <string name="account_server">Szerver · %1$s</string>

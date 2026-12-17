@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 @Entity(
     tableName = "sector_time_data",
@@ -15,6 +16,7 @@ import androidx.room.PrimaryKey
     )],
     indices = [Index("lapid")]
 )
+@Serializable
 data class SectorTimeData(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val lapid: Long,
