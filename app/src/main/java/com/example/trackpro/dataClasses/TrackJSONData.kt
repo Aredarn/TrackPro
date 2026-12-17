@@ -6,7 +6,8 @@ data class TrackJson(
     val totalLength: Double?,
     val country: String,
     val type: String,
-    val coordinates: List<LatLon>
+    // Nullable because Gson bypasses Kotlin's null checks: a missing array arrives as null.
+    val coordinates: List<LatLon>?
 )
 
 data class CoordinateJson(

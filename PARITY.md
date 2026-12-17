@@ -37,6 +37,7 @@ A branch name means it is not merged yet.
 | Vehicle catalogue picker | `feature/vehicle-picker` | no | |
 | Track builder with road snapping | yes (gates fix on `claude/musing-blackwell-6c3808`) | yes | Android `main` still builds gates along the road until that branch merges |
 | Premade tracks | yes | yes | Same names and ids |
+| 37 more premade circuits from OpenStreetMap, Euro-ring filled in | `feature/more-premade-tracks` | `feature/more-premade-tracks` | One file: `sync:android` copies `tracks.json` to the web. Built by `shared/tracks/build_tracks.py`; shipped tracks keep their points and ids (`PremadeTracksTest`, `sync.test.ts`). A track seeded with no points gets them on the next start, on both |
 | History, filters, session and lap detail | yes | yes | |
 | Lap against lap overlay | yes | yes | |
 | Drag and track comparison | v1.3 | yes | Shared case: `drag-run.json` (`pull`) |
