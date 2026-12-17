@@ -25,8 +25,8 @@ android {
         applicationId = "com.example.trackpro"
         minSdk = 26
         targetSdk = 34 // intentionally behind compileSdk 35, not yet verified against Android 15 behavior changes
-        versionCode = 5
-        versionName = "1.5"
+        versionCode = 6
+        versionName = "1.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
