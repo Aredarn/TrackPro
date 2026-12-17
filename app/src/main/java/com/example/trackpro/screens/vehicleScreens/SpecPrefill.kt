@@ -1,11 +1,11 @@
 package com.example.trackpro.screens.vehicleScreens
 
 import com.example.trackpro.managerClasses.JsonReader
-import com.example.trackpro.online.VehicleSpecVariant
+import com.example.trackpro.managerClasses.VehicleSpecVariant
 import java.util.Locale
 
 /**
- * What a catalogue spec sheet puts into the car form. Null means "leave the field as it is":
+ * What a catalogue version puts into the car form. Null means "leave the field as it is":
  * a sheet never blanks something the driver typed, and every value stays editable afterwards.
  * Option fields only ever hold a value from the form's own option lists, so a dropdown never
  * shows something it cannot select.
@@ -42,12 +42,14 @@ data class SpecPrefill(
             topSpeedKmh = variant.topSpeedKmh?.takeIf { it > 0 },
             zeroToHundredSeconds = variant.zeroToHundredSeconds?.takeIf { it > 0 },
             fuelCapacityLitres = variant.fuelCapacityLitres?.takeIf { it > 0 },
-            engineType = engineType(variant.engine, variant.cylinders, motorcycle).within(options.engineTypes),
+            // The catalogue names the option where it knows it; a description is read for the layout.
+            engineType = variant.engine.within(options.engineTypes)
+                ?: engineType(variant.engine, variant.cylinders, motorcycle).within(options.engineTypes),
             drivetrain = variant.drivetrain.within(options.drivetrains),
             fuelType = variant.fuel.within(options.fuelTypes),
             transmission = variant.transmission.within(options.transmissions),
-            suspensionType = suspensionType(variant.frontSuspension, variant.rearSuspension, motorcycle)
-                .within(options.suspensionTypes),
+            suspensionType = variant.suspension.within(options.suspensionTypes)
+                ?: suspensionType(variant.suspension, null, motorcycle).within(options.suspensionTypes),
         )
 
         /**

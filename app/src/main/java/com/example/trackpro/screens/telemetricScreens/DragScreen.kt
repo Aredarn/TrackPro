@@ -282,7 +282,7 @@ fun DragRaceScreen(
                             )
                             selectedVehicle?.let {
                                 Text(
-                                    "${it.horsepower}hp · ${it.drivetrain} · ${it.year}",
+                                    listOfNotNull(it.horsepower.takeIf { hp -> hp > 0 }?.let { hp -> "${hp}hp" }, it.drivetrain, "${it.year}").joinToString(" · "),
                                     style = TrackProType.body.atSize(11.sp),
                                     color = TrackProTheme.colors.textMuted
                                 )
@@ -310,7 +310,7 @@ fun DragRaceScreen(
                                             color = TrackProTheme.colors.textPrimary
                                         )
                                         Text(
-                                            "${vehicle.horsepower}hp · ${vehicle.year}",
+                                            listOfNotNull(vehicle.horsepower.takeIf { it > 0 }?.let { "${it}hp" }, "${vehicle.year}").joinToString(" · "),
                                             style = TrackProType.body.atSize(12.sp),
                                             color = TrackProTheme.colors.textMuted
                                         )
@@ -335,7 +335,7 @@ fun DragRaceScreen(
                 ) {
                     selectedVehicle?.let {
                         Text(
-                            "${it.manufacturer} ${it.model} · ${it.horsepower}hp",
+                            "${it.manufacturer} ${it.model}" + (it.horsepower.takeIf { hp -> hp > 0 }?.let { hp -> " · ${hp}hp" } ?: ""),
                             style = TrackProType.body,
                             color = TrackProTheme.colors.textPrimary
                         )

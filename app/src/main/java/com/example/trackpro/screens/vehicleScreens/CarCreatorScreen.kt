@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Event
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.example.trackpro.TrackProApp
 import com.example.trackpro.dataClasses.VehicleInformationData
 import com.example.trackpro.managerClasses.ESPDatabase
+import com.example.trackpro.managerClasses.VehicleCatalog
 import com.example.trackpro.extrasForUI.AppDropdownField
 import com.example.trackpro.extrasForUI.CustomTextField
 import com.example.trackpro.extrasForUI.TrackProTheme
@@ -77,9 +79,9 @@ fun CarCreationScreen(
     var selectedTransmission by remember { mutableStateOf(jsonOptions.transmissions.firstOrNull() ?: "") }
     var selectedSuspensionType by remember { mutableStateOf(jsonOptions.suspensionTypes.firstOrNull() ?: "") }
 
-    val catalog = remember { app.online.vehicleCatalog }
+    val catalog = remember { VehicleCatalog.get(context) }
 
-    /** Writes what a catalogue sheet knows into the form; fields it does not know keep their value. */
+    /** Writes what a catalogue version knows into the form; fields it does not know keep their value. */
     fun applyPrefill(fill: SpecPrefill) {
         fill.manufacturer?.let { manufacturer = it }
         fill.model?.let { model = it }
@@ -146,14 +148,26 @@ fun CarCreationScreen(
                     if (useMetric) "0-100 km/h (s)" else "0-60 mph (s)",
                     acceleration, true, Icons.Default.Timer
                 ) { acceleration = it }
-                CustomTextField(stringResource(R.string.creator_fuel_capacity), fuelCapacity, true, Icons.Default.LocalGasStation) { fuelCapacity = it }
+                // An electric car has a battery, not a tank: the same field, in kWh.
+                val electric = selectedFuelType == "Electric"
+                CustomTextField(
+                    stringResource(if (electric) R.string.creator_battery_capacity else R.string.creator_fuel_capacity),
+                    fuelCapacity, true, if (electric) Icons.Default.BatteryChargingFull else Icons.Default.LocalGasStation
+                ) { fuelCapacity = it }
 
                 SectionLabel(stringResource(R.string.creator_configuration), modifier = Modifier.padding(vertical = Spacing.sm))
                 val spec = specLabelMap()
                 val shown: (String) -> String = { spec[it] ?: it }
                 AppDropdownField(stringResource(R.string.creator_engine_type), jsonOptions.engineTypes, shown(selectedEngineType), shown, { selectedEngineType = it })
                 AppDropdownField(stringResource(R.string.car_drivetrain), jsonOptions.drivetrains, shown(selectedDrivetrain), shown, { selectedDrivetrain = it })
-                AppDropdownField(stringResource(R.string.creator_fuel_type), jsonOptions.fuelTypes, shown(selectedFuelType), shown, { selectedFuelType = it })
+                AppDropdownField(stringResource(R.string.creator_fuel_type), jsonOptions.fuelTypes, shown(selectedFuelType), shown, { fuel ->
+                    // Choosing electric sets what goes with it; both stay changeable.
+                    if (fuel == "Electric" && selectedFuelType != "Electric") {
+                        if ("Electric" in jsonOptions.engineTypes) selectedEngineType = "Electric"
+                        if ("Direct-Drive" in jsonOptions.transmissions) selectedTransmission = "Direct-Drive"
+                    }
+                    selectedFuelType = fuel
+                })
                 AppDropdownField(stringResource(R.string.car_tyres), jsonOptions.tireTypes, shown(selectedTireType), shown, { selectedTireType = it })
                 AppDropdownField(stringResource(R.string.car_transmission), jsonOptions.transmissions, shown(selectedTransmission), shown, { selectedTransmission = it })
                 AppDropdownField(stringResource(R.string.car_suspension), jsonOptions.suspensionTypes, shown(selectedSuspensionType), shown, { selectedSuspensionType = it })
