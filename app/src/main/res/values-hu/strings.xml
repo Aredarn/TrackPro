@@ -587,20 +587,15 @@
     <string name="builder_marker_start_finish">Rajt / cél</string>
     <string name="builder_marker_finish">Célvonal</string>
     <string name="builder_marker_waypoint">%1$d. útpont</string>
-    <string name="builder_config">Pálya beállításai</string>
-    <string name="builder_unnamed">Névtelen pálya</string>
     <string name="builder_edit">Szerkesztés</string>
-    <string name="builder_mark_sector">%1$d. szektor megjelölése</string>
+    <string name="builder_mark_sector">%1$d. szektor</string>
     <string name="builder_snapping">Igazítás az utakhoz…</string>
     <string name="builder_route_failed">! Az utolsó szakaszt nem sikerült útvonalra illeszteni – egyenes vonal lett</string>
     <string name="builder_live_gps">Élő GPS</string>
-    <string name="builder_manual_map">Kézi rajzolás</string>
-    <string name="builder_stop_recording">Rögzítés leállítása</string>
     <string name="builder_start_recording">GPS-rögzítés indítása</string>
     <string name="builder_recording_walk">Rögzítés · járd végig a pályát</string>
     <string name="builder_undo">Utolsó visszavonása</string>
     <string name="builder_save">Pálya mentése</string>
-    <string name="builder_details">Pálya adatai</string>
     <string name="builder_track_name">Pálya neve</string>
     <string name="builder_country">Ország</string>
     <string name="builder_timing_mode">Időmérés módja</string>
@@ -958,4 +953,19 @@
     <string name="mapping_delete_title">Törlöd ezt a felvételt?</string>
     <string name="mapping_delete_message">%1$s és %2$s mintája törlődik a telefonról. Az ESP32 SD-kártyáján lévő másolat érintetlen marad.</string>
     <string name="mapping_default_name">Térképezés %1$s</string>
+
+    <!-- Track builder -->
+    <string name="builder_mode_draw">Rajzolás térképen</string>
+    <string name="builder_name_prompt">Nevezd el a pályát</string>
+    <string name="builder_name_prompt_hint">Név, ország és időmérési mód. Mentés előtt kell.</string>
+    <string name="builder_hint_tap_start">Koppints a térképre a rajtvonal helyéhez</string>
+    <string name="builder_hint_tap_next">Koppints a következő pontra. A vonal követi az utakat.</string>
+    <string name="builder_hint_live">Indítsd a rögzítést, majd menj végig egy körön</string>
+    <string name="builder_stop_save">Leállítás és a pálya mentése</string>
+    <string name="builder_save_needs_points">Előbb tegyél le legalább két pontot a térképen</string>
+    <string name="builder_save_name_next">Előbb elnevezed a pályát</string>
+    <string name="builder_save_ready">A Garázs Pályák fülére kerül</string>
+    <string name="builder_name_and_continue">Név mentése és tovább</string>
+    <string name="builder_mode_circuit_hint">A kör ugyanazon a vonalon kezdődik és végződik.</string>
+    <string name="builder_mode_sprint_hint">Külön rajt- és célvonal, egyszerre egy futam.</string>
 </resources>
