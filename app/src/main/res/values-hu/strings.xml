@@ -972,4 +972,22 @@
     <string name="builder_name_and_continue">Név mentése és tovább</string>
     <string name="builder_mode_circuit_hint">A kör ugyanazon a vonalon kezdődik és végződik.</string>
     <string name="builder_mode_sprint_hint">Külön rajt- és célvonal, egyszerre egy futam.</string>
+    <string name="mode_live_map">Élő térkép</string>
+    <string name="live_map_close">Élő térkép bezárása</string>
+    <string name="live_map_no_gps">Nincs GPS-jel. A GPS-forrást a Beállításokban választhatod ki.</string>
+    <string name="live_map_satellites">%1$d műhold</string>
+    <string name="live_map_g">Összes g</string>
+    <string name="live_map_heading">Irány</string>
+    <string name="live_map_distance">Távolság</string>
+    <string name="live_map_time">Idő</string>
+    <string name="live_map_average">Átlag</string>
+    <string name="live_map_top">Max.</string>
+    <string name="compass_n">É</string>
+    <string name="compass_ne">ÉK</string>
+    <string name="compass_e">K</string>
+    <string name="compass_se">DK</string>
+    <string name="compass_s">D</string>
+    <string name="compass_sw">DNy</string>
+    <string name="compass_w">Ny</string>
+    <string name="compass_nw">ÉNy</string>
 </resources>

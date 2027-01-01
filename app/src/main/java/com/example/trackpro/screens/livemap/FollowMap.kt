@@ -1,0 +1,177 @@
+package com.example.trackpro.screens.livemap
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.example.trackpro.extrasForUI.TrackProTheme
+import com.example.trackpro.managerClasses.calculationClasses.LiveTripState
+import com.example.trackpro.theme.DataVizColors
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.sources.GeoJsonSource
+
+/** How far down the map the car sits: most of the picture is the road ahead. */
+private const val CAR_HEIGHT = 0.72f
+
+/**
+ * A street map that stays on the car and turns so that the direction of travel is up.
+ *
+ * The camera glides from fix to fix, and the arrow is drawn over the spot the camera is locked to
+ * instead of on the map, so the two cannot drift apart. That needs the map's gestures off.
+ */
+@Composable
+fun FollowMap(state: LiveTripState, trail: List<LatLng>, modifier: Modifier = Modifier) {
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var trailSource by remember { mutableStateOf<GeoJsonSource?>(null) }
+    val view = rememberMapView { ready, source ->
+        map = ready
+        trailSource = source
+    }
+
+    LaunchedEffect(trailSource, trail) {
+        // The newest point is ahead of the camera, which is still gliding to it.
+        val points = trail.dropLast(1)
+        val source = trailSource ?: return@LaunchedEffect
+        if (points.size < 2) return@LaunchedEffect
+        val coordinates = points.joinToString(",") { "[${it.longitude},${it.latitude}]" }
+        source.setGeoJson("""{"type":"Feature","properties":{},"geometry":{"type":"LineString","coordinates":[$coordinates]}}""")
+    }
+
+    var placed by remember(map) { mutableStateOf(false) }
+    LaunchedEffect(map, state.latitude, state.longitude, state.headingDeg) {
+        val ready = map ?: return@LaunchedEffect
+        val target = LatLng(state.latitude ?: return@LaunchedEffect, state.longitude ?: return@LaunchedEffect)
+        val update = CameraUpdateFactory.newCameraPosition(
+            CameraPosition.Builder()
+                .target(target)
+                .zoom(zoomFor(state.speedKmh))
+                .tilt(45.0)
+                .bearing(state.headingDeg ?: 0.0)
+                // Centres the target in what is left below the padding, which is CAR_HEIGHT.
+                .padding(0.0, view.height * (2 * CAR_HEIGHT - 1.0), 0.0, 0.0)
+                .build()
+        )
+        if (placed) {
+            // One fix interval, so a 1 Hz phone glides instead of hopping.
+            val glide = state.updateHz?.let { (1000 / it).toInt() } ?: 1000
+            ready.easeCamera(update, glide.coerceIn(100, 1200), false)
+        } else {
+            ready.moveCamera(update)
+            placed = true
+        }
+    }
+
+    BoxWithConstraints(modifier) {
+        AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
+        if (placed) {
+            CarArrow(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = maxHeight * CAR_HEIGHT - 22.dp)
+                    .size(44.dp)
+            )
+        }
+    }
+}
+
+/** Close in for streets, wider on a motorway where the next bend is far away. */
+private fun zoomFor(speedKmh: Double): Double = 17.0 - (speedKmh / 130.0).coerceIn(0.0, 1.0) * 2.5
+
+@Composable
+private fun CarArrow(modifier: Modifier) {
+    val colors = TrackProTheme.colors
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize()) {
+            val inset = 5.dp.toPx()
+            val arrow = Path().apply {
+                moveTo(size.width / 2, inset)
+                lineTo(size.width - inset * 1.6f, size.height - inset)
+                lineTo(size.width / 2, size.height * 0.72f)
+                lineTo(inset * 1.6f, size.height - inset)
+                close()
+            }
+            drawPath(arrow, colors.mapMarkerOutline, style = Stroke(6.dp.toPx(), join = StrokeJoin.Round))
+            drawPath(arrow, colors.accent)
+        }
+    }
+}
+
+/** A MapView that follows the screen's lifecycle and hands over the map once its style is drawn. */
+@Composable
+private fun rememberMapView(onReady: (MapLibreMap, GeoJsonSource) -> Unit): MapView {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val view = remember {
+        MapLibre.getInstance(context)
+        MapView(context).apply {
+            onCreate(null)
+            getMapAsync { map ->
+                map.uiSettings.setAllGesturesEnabled(false)
+                map.uiSettings.isCompassEnabled = false
+                map.uiSettings.setAttributionTintColor(DataVizColors.attributionTint)
+                map.setStyle(DataVizColors.mapStyleUrl) { style ->
+                    val source = GeoJsonSource("trip-src")
+                    style.addSource(source)
+                    style.addLayer(
+                        LineLayer("trip-layer", "trip-src").withProperties(
+                            PropertyFactory.lineColor(DataVizColors.seriesPrimary),
+                            PropertyFactory.lineWidth(5f),
+                            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+                        )
+                    )
+                    onReady(map, source)
+                }
+            }
+        }
+    }
+    DisposableEffect(lifecycle, view) {
+        var started = false
+        var resumed = false
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> { view.onStart(); started = true }
+                Lifecycle.Event.ON_RESUME -> { view.onResume(); resumed = true }
+                Lifecycle.Event.ON_PAUSE -> { view.onPause(); resumed = false }
+                Lifecycle.Event.ON_STOP -> { view.onStop(); started = false }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            if (resumed) view.onPause()
+            if (started) view.onStop()
+            view.onDestroy()
+        }
+    }
+    return view
+}
