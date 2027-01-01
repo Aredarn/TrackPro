@@ -990,4 +990,10 @@
     <string name="compass_sw">DNy</string>
     <string name="compass_w">Ny</string>
     <string name="compass_nw">ÉNy</string>
+    <string name="map_skin_change">Térképstílus váltása</string>
+    <string name="map_skin_theme">Alap</string>
+    <string name="map_skin_neon">Neon</string>
+    <string name="map_skin_pursuit">Hajsza</string>
+    <string name="map_skin_canyon">Kanyon</string>
+    <string name="map_skin_sunset">Naplemente</string>
 </resources>

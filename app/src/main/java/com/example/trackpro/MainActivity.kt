@@ -75,6 +75,7 @@ import com.example.trackpro.screens.profile.AccountScreen
 import com.example.trackpro.screens.history.HistorySection
 import com.example.trackpro.screens.drive.DriveScreen
 import com.example.trackpro.screens.livemap.LiveMapScreen
+import com.example.trackpro.screens.livemap.MapSkin
 import com.example.trackpro.screens.history.DragCompareScreen
 import com.example.trackpro.screens.history.TrackCompareScreen
 import com.example.trackpro.screens.history.HistoryScreen
@@ -393,6 +394,15 @@ class TrackProApp : Application() {
     fun setCoachMap(enabled: Boolean) {
         coachPrefs.edit().putBoolean("map", enabled).apply()
         coachMap.value = enabled
+    }
+
+    /** How the live map is drawn. */
+    private val liveMapPrefs by lazy { getSharedPreferences("live_map_prefs", MODE_PRIVATE) }
+    val mapSkin by lazy { MutableStateFlow(MapSkin.parse(liveMapPrefs.getString("skin", null))) }
+
+    fun setMapSkin(skin: MapSkin) {
+        liveMapPrefs.edit().putString("skin", skin.name).apply()
+        mapSkin.value = skin
     }
 
     val gpsManager: GpsManager by lazy {

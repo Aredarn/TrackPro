@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,6 +78,7 @@ fun LiveMapScreen(onBack: () -> Unit) {
     val live by vm.live.collectAsState()
     val trail by vm.trail.collectAsState()
     val metric by app.useMetricUnits.collectAsState()
+    val skin by app.mapSkin.collectAsState()
     val source by app.gpsSource.collectAsState()
     val fix by app.gpsManager.activeGpsFlow.collectAsState(initial = null)
     val phoneAccuracy by app.phoneGpsProvider.accuracyM.collectAsState()
@@ -98,7 +101,7 @@ fun LiveMapScreen(onBack: () -> Unit) {
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
         Box(Modifier.weight(1.35f).fillMaxHeight()) {
-            FollowMap(state = state, trail = trail, modifier = Modifier.fillMaxSize())
+            FollowMap(state = state, trail = trail, skin = skin, modifier = Modifier.fillMaxSize())
             Box(
                 modifier = Modifier
                     .padding(Spacing.sm)
@@ -113,6 +116,25 @@ fun LiveMapScreen(onBack: () -> Unit) {
                     contentDescription = stringResource(R.string.live_map_close),
                     tint = TrackProTheme.colors.textPrimary
                 )
+            }
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(Spacing.sm)
+                    .height(56.dp)
+                    .pressable(onClick = { app.setMapSkin(skin.next()) }, scale = 0.94f)
+                    .clip(TrackProShapes.control)
+                    .background(TrackProTheme.colors.bgCard.copy(alpha = 0.9f))
+                    .padding(horizontal = Spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.Palette,
+                    contentDescription = stringResource(R.string.map_skin_change),
+                    tint = TrackProTheme.colors.textPrimary
+                )
+                Text(stringResource(skin.title), style = TrackProType.titleMedium, color = TrackProTheme.colors.textPrimary)
             }
             if (!live) {
                 Text(

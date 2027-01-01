@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -33,6 +34,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
@@ -48,12 +50,33 @@ private const val CAR_HEIGHT = 0.72f
  * instead of on the map, so the two cannot drift apart. That needs the map's gestures off.
  */
 @Composable
-fun FollowMap(state: LiveTripState, trail: List<LatLng>, modifier: Modifier = Modifier) {
+fun FollowMap(state: LiveTripState, trail: List<LatLng>, skin: MapSkin, modifier: Modifier = Modifier) {
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var trailSource by remember { mutableStateOf<GeoJsonSource?>(null) }
-    val view = rememberMapView { ready, source ->
-        map = ready
-        trailSource = source
+    var unstyled by remember { mutableStateOf<MapLibreMap?>(null) }
+    val view = rememberMapView { unstyled = it }
+
+    LaunchedEffect(unstyled, skin) {
+        val ready = unstyled ?: return@LaunchedEffect
+        // A source belongs to one style; the old one must not be written to once that is gone.
+        trailSource = null
+        val look = skin.colors
+        val builder = if (look == null) Style.Builder().fromUri(DataVizColors.mapStyleUrl)
+        else Style.Builder().fromJson(look.styleJson())
+        ready.setStyle(builder) { style ->
+            val source = GeoJsonSource("trip-src")
+            style.addSource(source)
+            style.addLayer(
+                LineLayer("trip-layer", "trip-src").withProperties(
+                    PropertyFactory.lineColor(look?.trail ?: DataVizColors.seriesPrimary),
+                    PropertyFactory.lineWidth(5f),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+                )
+            )
+            trailSource = source
+            map = ready
+        }
     }
 
     LaunchedEffect(trailSource, trail) {
@@ -93,7 +116,9 @@ fun FollowMap(state: LiveTripState, trail: List<LatLng>, modifier: Modifier = Mo
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
         if (placed) {
             CarArrow(
-                Modifier
+                color = skin.colors?.car?.toColor() ?: TrackProTheme.colors.accent,
+                edge = skin.colors?.carEdge?.toColor() ?: TrackProTheme.colors.mapMarkerOutline,
+                modifier = Modifier
                     .align(Alignment.TopCenter)
                     .offset(y = maxHeight * CAR_HEIGHT - 22.dp)
                     .size(44.dp)
@@ -106,8 +131,7 @@ fun FollowMap(state: LiveTripState, trail: List<LatLng>, modifier: Modifier = Mo
 private fun zoomFor(speedKmh: Double): Double = 17.0 - (speedKmh / 130.0).coerceIn(0.0, 1.0) * 2.5
 
 @Composable
-private fun CarArrow(modifier: Modifier) {
-    val colors = TrackProTheme.colors
+private fun CarArrow(color: Color, edge: Color, modifier: Modifier) {
     Box(modifier) {
         Canvas(Modifier.fillMaxSize()) {
             val inset = 5.dp.toPx()
@@ -118,15 +142,17 @@ private fun CarArrow(modifier: Modifier) {
                 lineTo(inset * 1.6f, size.height - inset)
                 close()
             }
-            drawPath(arrow, colors.mapMarkerOutline, style = Stroke(6.dp.toPx(), join = StrokeJoin.Round))
-            drawPath(arrow, colors.accent)
+            drawPath(arrow, edge, style = Stroke(6.dp.toPx(), join = StrokeJoin.Round))
+            drawPath(arrow, color)
         }
     }
 }
 
-/** A MapView that follows the screen's lifecycle and hands over the map once its style is drawn. */
+private fun String.toColor() = Color(android.graphics.Color.parseColor(this))
+
+/** A MapView that follows the screen's lifecycle and hands over its map, which has no style yet. */
 @Composable
-private fun rememberMapView(onReady: (MapLibreMap, GeoJsonSource) -> Unit): MapView {
+private fun rememberMapView(onReady: (MapLibreMap) -> Unit): MapView {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val view = remember {
@@ -137,19 +163,7 @@ private fun rememberMapView(onReady: (MapLibreMap, GeoJsonSource) -> Unit): MapV
                 map.uiSettings.setAllGesturesEnabled(false)
                 map.uiSettings.isCompassEnabled = false
                 map.uiSettings.setAttributionTintColor(DataVizColors.attributionTint)
-                map.setStyle(DataVizColors.mapStyleUrl) { style ->
-                    val source = GeoJsonSource("trip-src")
-                    style.addSource(source)
-                    style.addLayer(
-                        LineLayer("trip-layer", "trip-src").withProperties(
-                            PropertyFactory.lineColor(DataVizColors.seriesPrimary),
-                            PropertyFactory.lineWidth(5f),
-                            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-                            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
-                        )
-                    )
-                    onReady(map, source)
-                }
+                onReady(map)
             }
         }
     }
