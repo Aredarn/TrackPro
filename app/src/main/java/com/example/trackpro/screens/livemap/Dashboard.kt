@@ -96,12 +96,8 @@ internal fun Dashboard(state: LiveTripState, live: Boolean, metric: Boolean, qua
                 modifier = Modifier.weight(1f)
             )
             StatCell(
-                label = "GPS",
-                value = when {
-                    !live -> stringResource(R.string.drive_no_signal)
-                    else -> listOfNotNull(quality, state.updateHz?.let { String.format(Locale.US, "%.0f Hz", it) })
-                        .joinToString(" · ").ifEmpty { NONE }
-                },
+                label = state.updateHz?.takeIf { live }?.let { String.format(Locale.US, "GPS · %.0f Hz", it) } ?: "GPS",
+                value = if (live) quality ?: NONE else stringResource(R.string.drive_no_signal),
                 valueColor = if (live) colors.deltaGood else colors.danger,
                 modifier = Modifier.weight(1.3f)
             )
