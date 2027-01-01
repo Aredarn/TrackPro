@@ -31,6 +31,10 @@ class PhoneGpsProvider(
     private val _hasFix = MutableStateFlow(false)
     override val hasFix = _hasFix.asStateFlow()
 
+    /** Radius in metres the phone is 68% sure of. Shown on the live map, never stored. */
+    private val _accuracyM = MutableStateFlow<Float?>(null)
+    val accuracyM = _accuracyM.asStateFlow()
+
     private var lastStamp = 0L
 
     private fun fixWallTime(loc: android.location.Location): Long {
@@ -56,6 +60,7 @@ class PhoneGpsProvider(
                 timestamp = fixWallTime(loc)
             )
             _hasFix.value = true
+            _accuracyM.value = if (loc.hasAccuracy()) loc.accuracy else null
         }
     }
 

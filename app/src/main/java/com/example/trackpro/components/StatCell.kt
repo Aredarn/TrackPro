@@ -42,7 +42,8 @@ fun StatCell(
         StatCellSize.Large -> 20.sp
     }
     Column(horizontalAlignment = horizontalAlignment, modifier = modifier) {
-        Text(text = worldCaps(label), style = TrackProType.label, color = TrackProTheme.colors.markingDim, maxLines = 1)
+        // Shrinks like the value: a longer Hungarian caption at a large text size lost its last letters.
+        FitText(text = worldCaps(label), style = TrackProType.label, color = TrackProTheme.colors.markingDim, minSize = 7.sp)
         Spacer(Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             FitText(text = value, style = TrackProType.statValue.atSize(valueSize), color = valueColor, modifier = Modifier.weight(1f, fill = false))

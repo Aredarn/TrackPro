@@ -74,6 +74,8 @@ import com.example.trackpro.screens.profile.EditProfileScreen
 import com.example.trackpro.screens.profile.AccountScreen
 import com.example.trackpro.screens.history.HistorySection
 import com.example.trackpro.screens.drive.DriveScreen
+import com.example.trackpro.screens.livemap.LiveMapScreen
+import com.example.trackpro.screens.livemap.MapSkin
 import com.example.trackpro.screens.history.DragCompareScreen
 import com.example.trackpro.screens.history.TrackCompareScreen
 import com.example.trackpro.screens.history.HistoryScreen
@@ -394,6 +396,15 @@ class TrackProApp : Application() {
         coachMap.value = enabled
     }
 
+    /** How the live map is drawn. */
+    private val liveMapPrefs by lazy { getSharedPreferences("live_map_prefs", MODE_PRIVATE) }
+    val mapSkin by lazy { MutableStateFlow(MapSkin.parse(liveMapPrefs.getString("skin", null))) }
+
+    fun setMapSkin(skin: MapSkin) {
+        liveMapPrefs.edit().putString("skin", skin.name).apply()
+        mapSkin.value = skin
+    }
+
     val gpsManager: GpsManager by lazy {
         GpsManager(
             wifiProvider = espTcpClient,
@@ -546,6 +557,7 @@ class MainActivity : ComponentActivity() {
                         DriveScreen(
                             onStartTrack = { navController.navigate("trackandvehicle") },
                             onStartDrag = { navController.navigate("drag") },
+                            onOpenLiveMap = { navController.navigate("livemap") },
                             onOpenRig = { navController.navigate("esptest") },
                             onOpenHistory = { section -> openTab("history?section=$section") },
                             onOpenCar = { id -> navController.navigate("vehicle/$id") },
@@ -598,6 +610,9 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("drag") {
                         DragRaceScreen(vehicleFULLViewModel, onBack = { navController.popBackStack() })
+                    }
+                    composable("livemap") {
+                        LiveMapScreen(onBack = { navController.popBackStack() })
                     }
                     composable("dragcompare") {
                         DragCompareScreen(dragCompareViewModel, onBack = { navController.popBackStack() })
