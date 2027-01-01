@@ -63,7 +63,10 @@ fun LiveMapScreen(onBack: () -> Unit) {
             skinName = stringResource(skin.title),
             onClose = onBack,
             onNextSkin = { app.setMapSkin(skin.next()) },
-            map = { hudWidth -> FollowMap(state, trail, colors, hudWidth, Modifier.fillMaxSize()) }
+            miniMap = if (colors.tuner) { { MiniMap(state, colors, Modifier.fillMaxSize()) } } else null,
+            map = { hudWidth, creditStart ->
+                FollowMap(state, trail, colors, hudWidth, creditStart, Modifier.fillMaxSize())
+            }
         )
     }
 }

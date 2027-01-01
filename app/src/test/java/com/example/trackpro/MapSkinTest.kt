@@ -1,6 +1,7 @@
 package com.example.trackpro
 
 import com.example.trackpro.screens.livemap.MapSkin
+import com.example.trackpro.screens.livemap.miniStyleJson
 import com.example.trackpro.screens.livemap.screenColors
 import com.example.trackpro.screens.livemap.styleJson
 import com.example.trackpro.theme.ThemeId
@@ -20,11 +21,12 @@ class MapSkinTest {
 
     @Test
     fun `every skin is a well formed style with its own layer ids`() {
-        for (skin in MapSkin.entries) {
-            val style = Json.parseToJsonElement(skin.colorsIn(paletteFor(ThemeId.Default)).styleJson()).jsonObject
+        val colors = MapSkin.entries.map { it.colorsIn(paletteFor(ThemeId.Default)) }
+        for (json in colors.flatMap { listOf(it.styleJson(), it.miniStyleJson()) }) {
+            val style = Json.parseToJsonElement(json).jsonObject
             val ids = style.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
-            assertTrue(skin.name, ids.isNotEmpty())
-            assertEquals(skin.name, ids.size, ids.toSet().size)
+            assertTrue(ids.isNotEmpty())
+            assertEquals(ids.toString(), ids.size, ids.toSet().size)
         }
     }
 

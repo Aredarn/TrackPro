@@ -40,7 +40,14 @@ data class SkinColors(
     val rim: String,
     /** The needle, the car and the driven line, and nothing else. */
     val accent: String,
-)
+    /**
+     * Set for a tuner night city: roads are this dark and lit along their edges, buildings have lit
+     * windows, and the screen gets a chase camera, a car with underglow and a round minimap.
+     */
+    val asphalt: String? = null,
+) {
+    val tuner: Boolean get() = asphalt != null
+}
 
 /**
  * How the live map is drawn. [THEME] takes the app theme's colours; the others are street-racing
@@ -49,14 +56,15 @@ data class SkinColors(
 enum class MapSkin(@StringRes val title: Int, private val own: SkinColors?) {
     THEME(R.string.map_skin_theme, null),
 
-    /** Early-2000s tuner nights: ice-blue light on black, orange needle. */
+    /** Early-2000s tuner nights: a wet city under amber street lights, and electric blue underglow. */
     NEON(
         R.string.map_skin_neon,
         SkinColors(
-            ground = "#05070B", water = "#08182A", park = "#070C10", building = "#131B26",
-            street = "#2A3D50", road = "#45B4F2", motorway = "#D6F1FF",
-            glow = "#0A84FF", glowStrength = 0.50,
-            label = "#E8F5FD", rim = "#45B4F2", accent = "#FF8A00",
+            ground = "#05070A", water = "#07131C", park = "#070B0B", building = "#12161C",
+            street = "#5A4630", road = "#FFA02E", motorway = "#FFD08A",
+            glow = "#FF8A14", glowStrength = 0.75,
+            label = "#FFF3E2", rim = "#C9D3DC", accent = "#19C8FF",
+            asphalt = "#16130F",
         )
     ),
 
@@ -188,6 +196,41 @@ fun SkinColors.styleJson(): String {
         """{"id":"$id","type":"fill","source":"omt","source-layer":"$layer","filter":$filter,
             "paint":{"fill-color":"$color"}}"""
 
+    fun roadSurfaces(): List<String> = if (asphalt != null) listOf(
+        // Lit kerbs with wet tarmac between them.
+        line("street-edge", streets, street, width(0.6, 4.5, 20.0)),
+        line("street", streets, asphalt, width(0.0, 2.5, 16.0)),
+        line("road-edge", roads, road, width(2.0, 9.0, 36.0)),
+        line("road", roads, asphalt, width(0.0, 5.0, 29.0)),
+        line("motorway-edge", motorways, motorway, width(3.0, 11.0, 42.0)),
+        line("motorway", motorways, asphalt, width(0.0, 6.5, 34.0)),
+        // The street lights' reflection down the middle.
+        line("wet", classes("motorway", "trunk", "primary", "secondary", "tertiary"), glow, width(0.5, 4.0, 24.0),
+            ""","line-blur":7,"line-opacity":0.75"""),
+    ) else listOf(
+        line("street", streets, street, width(0.5, 3.0, 14.0)),
+        line("road-edge", roads, ground, width(2.5, 9.0, 30.0)),
+        line("road", roads, road, width(1.5, 6.0, 23.0)),
+        line("motorway-edge", motorways, ground, width(3.5, 11.0, 36.0)),
+        line("motorway", motorways, motorway, width(2.5, 8.0, 28.0)),
+    )
+
+    /** Low blocks: at full height they would hide the road ahead once the map is tilted. */
+    fun block(id: String, paint: String, base: String, height: String) =
+        """{"id":"$id","type":"fill-extrusion","source":"omt","source-layer":"building","minzoom":14,
+            "paint":{$paint,"fill-extrusion-base":$base,"fill-extrusion-height":$height}}"""
+
+    fun buildings(): List<String> {
+        fun height(cap: Int) = """["min",$cap,["coalesce",["get","render_height"],6]]"""
+        return if (tuner) listOf(
+            block("building", """"fill-extrusion-pattern":"$WINDOWS"""", "0", height(18)),
+            // A pattern covers the roof too, and a roof has no windows: a thin dark lid hides it.
+            block("roof", """"fill-extrusion-color":"$building"""", height(18), """["+",0.4,${height(18)}]"""),
+        ) else listOf(
+            block("building", """"fill-extrusion-color":"$building","fill-extrusion-opacity":0.85""", "0", height(12)),
+        )
+    }
+
     val layers = listOf(
         """{"id":"ground","type":"background","paint":{"background-color":"$ground"}}""",
         fill("wood", "landcover", park, classes("wood", "grass")),
@@ -195,17 +238,10 @@ fun SkinColors.styleJson(): String {
         fill("water", "water", water),
         """{"id":"river","type":"line","source":"omt","source-layer":"waterway",
             "paint":{"line-color":"$water","line-width":${width(1.0, 3.0, 10.0)}}}""",
-        // Low blocks: full height would hide the road ahead once the map is tilted.
-        """{"id":"building","type":"fill-extrusion","source":"omt","source-layer":"building","minzoom":14,
-            "paint":{"fill-extrusion-color":"$building","fill-extrusion-opacity":0.85,
-            "fill-extrusion-height":["min",12,["coalesce",["get","render_height"],6]]}}""",
+        *buildings().toTypedArray(),
         line("road-glow", roads, glow, width(5.0, 18.0, 56.0), glowPaint(12)),
         line("motorway-glow", motorways, glow, width(8.0, 26.0, 72.0), glowPaint(16)),
-        line("street", streets, street, width(0.5, 3.0, 14.0)),
-        line("road-edge", roads, ground, width(2.5, 9.0, 30.0)),
-        line("road", roads, road, width(1.5, 6.0, 23.0)),
-        line("motorway-edge", motorways, ground, width(3.5, 11.0, 36.0)),
-        line("motorway", motorways, motorway, width(2.5, 8.0, 28.0)),
+        *roadSurfaces().toTypedArray(),
         """{"id":"road-name","type":"symbol","source":"omt","source-layer":"transportation_name","minzoom":13,
             "layout":{"symbol-placement":"line","symbol-spacing":350,
             "text-field":["coalesce",["get","name"],["get","ref"],""],
@@ -213,8 +249,50 @@ fun SkinColors.styleJson(): String {
             "paint":{"text-color":"$label","text-halo-color":"$ground","text-halo-width":2}}""",
     )
 
-    return """{"version":8,"name":"TrackPro live map",
+    return style(layers)
+}
+
+/** The minimap's style: water and bold roads, no names, no buildings. */
+fun SkinColors.miniStyleJson(): String {
+    fun roads(id: String, color: String, near: Int, vararg classes: String) =
+        """{"id":"$id","type":"line","source":"omt","source-layer":"transportation",
+            "filter":["match",["get","class"],[${classes.joinToString(",") { "\"$it\"" }}],true,false],
+            "layout":{"line-cap":"round","line-join":"round"},
+            "paint":{"line-color":"$color","line-width":["interpolate",["linear"],["zoom"],12,1,16,$near]}}"""
+    return style(
+        listOf(
+            """{"id":"ground","type":"background","paint":{"background-color":"$ground"}}""",
+            """{"id":"water","type":"fill","source":"omt","source-layer":"water","paint":{"fill-color":"$water"}}""",
+            roads("street", street, 4, "minor", "service"),
+            roads("road", road, 8, "motorway", "trunk", "primary", "secondary", "tertiary"),
+        )
+    )
+}
+
+private fun style(layers: List<String>) = """{"version":8,"name":"TrackPro live map",
         "sources":{"omt":{"type":"vector","url":"https://tiles.openfreemap.org/planet"}},
         "glyphs":"https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
         "layers":[${layers.joinToString(",")}]}"""
+
+/** The image name the tuner city's walls are drawn with, and its side in pixels. */
+const val WINDOWS = "windows"
+const val WINDOWS_SIZE = 64
+
+/** A tile of wall, four windows by four, a few of them lit. ARGB, row by row. */
+fun SkinColors.windowPixels(): IntArray {
+    fun argb(hex: String) = (0xFF000000 or hex.removePrefix("#").toLong(16)).toInt()
+    val wall = argb(building)
+    val dark = argb("#1B222B")
+    // One letter a window: Amber, Cool white, or dark.
+    val lights = listOf("A.AA", ".CA.", "AA.C", ".A.A")
+    return IntArray(WINDOWS_SIZE * WINDOWS_SIZE) { i ->
+        val x = i % WINDOWS_SIZE
+        val y = i / WINDOWS_SIZE
+        if (x % 16 !in 4..11 || y % 16 !in 3..11) wall
+        else when (lights[y / 16][x / 16]) {
+            'A' -> argb("#E89A3C")
+            'C' -> argb("#9FC4D6")
+            else -> dark
+        }
+    }
 }
