@@ -1,7 +1,22 @@
 package com.example.trackpro.screens.livemap
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.example.trackpro.R
+import com.example.trackpro.extrasForUI.ProvideLook
+import com.example.trackpro.extrasForUI.TrackProTheme
+import com.example.trackpro.theme.LocalSunlight
+import com.example.trackpro.theme.MapStyle
+import com.example.trackpro.theme.ThemeWorld
+import com.example.trackpro.theme.TrackProColorScheme
+import com.example.trackpro.theme.TrackProStyle
+import com.example.trackpro.theme.readableOn
+import com.example.trackpro.theme.shapeSetFor
+import com.example.trackpro.theme.sunlit
+import com.example.trackpro.theme.typeSetFor
 
 /** The colours of one skin, all "#RRGGBB" so the map style and the Compose arrow read the same values. */
 data class SkinColors(
@@ -80,6 +95,60 @@ enum class MapSkin(@StringRes val title: Int, val colors: SkinColors?) {
         fun parse(name: String?): MapSkin = entries.firstOrNull { it.name == name } ?: THEME
     }
 }
+
+/**
+ * Puts the whole live map screen in the skin, not only its map: ground, cards, buttons and figures.
+ * [MapSkin.THEME] keeps the app theme's colours and type. Every skin, that one too, gets the soft
+ * corners that go with the round dials.
+ */
+@Composable
+fun SkinnedScreen(skin: MapSkin, content: @Composable () -> Unit) {
+    val theme = TrackProTheme.colors
+    val style = TrackProTheme.style
+    val sunlight = LocalSunlight.current
+    val round = shapeSetFor(ThemeWorld.USUAL)
+    val look = remember(skin, theme, style, sunlight) {
+        val own = skin.colors
+        if (own == null) theme to style.copy(shapes = round)
+        else own.screenColors(theme).let { if (sunlight) it.sunlit() else it } to own.screenStyle(style)
+    }
+    ProvideLook(look.first, look.second, content)
+}
+
+private fun SkinColors.screenStyle(theme: TrackProStyle) = theme.copy(
+    // One sporty face for every skin, whatever the app's theme: a typewriter under neon is neither.
+    type = typeSetFor(ThemeWorld.DYNO),
+    shapes = shapeSetFor(ThemeWorld.USUAL),
+    capsHeadings = true,
+)
+
+/** The theme's roles refilled from the skin. Tones a driver has to read are held to contrast. */
+internal fun SkinColors.screenColors(theme: TrackProColorScheme): TrackProColorScheme {
+    val ground = ground.toColor()
+    val card = building.toColor()
+    val ink = label.toColor()
+    return theme.copy(
+        bgDeep = ground,
+        bgCard = card,
+        bgElevated = lerp(card, street.toColor(), 0.45f),
+        accent = car.toColor(),
+        onAccent = carEdge.toColor(),
+        textPrimary = ink,
+        textMuted = lerp(ink, card, 0.25f).readableOn(card),
+        textFaint = lerp(ink, card, 0.45f).readableOn(card, 3f),
+        deltaGood = Color(0xFF3DDC84).readableOn(card),
+        deltaBad = Color(0xFFFFB020).readableOn(card),
+        danger = Color(0xFFFF5C5C).readableOn(card),
+        sectorLine = road.toColor(),
+        seriesPrimary = trail.toColor().readableOn(card, 3f),
+        mapMarkerOutline = carEdge.toColor(),
+        isLight = false,
+        mapStyle = MapStyle.DARK,
+    )
+}
+
+/** "#RRGGBB" without android.graphics, so plain JVM tests can read a skin too. */
+private fun String.toColor() = Color(0xFF000000 or removePrefix("#").toLong(16))
 
 /**
  * A full MapLibre style in these colours, over the same OpenFreeMap tiles the app's other maps use.

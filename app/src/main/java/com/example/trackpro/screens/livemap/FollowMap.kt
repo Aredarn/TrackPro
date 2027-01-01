@@ -3,9 +3,9 @@ package com.example.trackpro.screens.livemap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -116,8 +116,8 @@ fun FollowMap(state: LiveTripState, trail: List<LatLng>, skin: MapSkin, modifier
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
         if (placed) {
             CarArrow(
-                color = skin.colors?.car?.toColor() ?: TrackProTheme.colors.accent,
-                edge = skin.colors?.carEdge?.toColor() ?: TrackProTheme.colors.mapMarkerOutline,
+                color = TrackProTheme.colors.accent,
+                edge = TrackProTheme.colors.mapMarkerOutline,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .offset(y = maxHeight * CAR_HEIGHT - 22.dp)
@@ -148,8 +148,6 @@ private fun CarArrow(color: Color, edge: Color, modifier: Modifier) {
     }
 }
 
-private fun String.toColor() = Color(android.graphics.Color.parseColor(this))
-
 /** A MapView that follows the screen's lifecycle and hands over its map, which has no style yet. */
 @Composable
 private fun rememberMapView(onReady: (MapLibreMap) -> Unit): MapView {
@@ -162,6 +160,10 @@ private fun rememberMapView(onReady: (MapLibreMap) -> Unit): MapView {
             getMapAsync { map ->
                 map.uiSettings.setAllGesturesEnabled(false)
                 map.uiSettings.isCompassEnabled = false
+                // The map data's credit has to stay readable, so it moves in from the rounded corner.
+                fun px(dp: Int) = (dp * resources.displayMetrics.density).toInt()
+                map.uiSettings.setLogoMargins(px(20), 0, 0, px(10))
+                map.uiSettings.setAttributionMargins(px(112), 0, 0, px(10))
                 map.uiSettings.setAttributionTintColor(DataVizColors.attributionTint)
                 onReady(map)
             }

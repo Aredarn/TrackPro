@@ -5,18 +5,16 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Palette
@@ -29,37 +27,35 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.trackpro.R
 import com.example.trackpro.TrackProApp
-import com.example.trackpro.components.FitText
 import com.example.trackpro.components.KeepScreenOn
-import com.example.trackpro.components.StatCell
-import com.example.trackpro.components.StatCellSize
 import com.example.trackpro.components.pressable
 import com.example.trackpro.extrasForUI.TrackProTheme
 import com.example.trackpro.managerClasses.calculationClasses.LiveTripState
-import com.example.trackpro.managerClasses.utilities.UnitFormatter
 import com.example.trackpro.managerClasses.utilities.findActivity
 import com.example.trackpro.models.GpsProviderType
 import com.example.trackpro.theme.Spacing
 import com.example.trackpro.theme.TrackProShapes
 import com.example.trackpro.theme.TrackProType
-import com.example.trackpro.theme.atSize
 import com.example.trackpro.viewModels.LiveMapViewModel
 import com.example.trackpro.viewModels.LiveMapViewModelFactory
-import java.util.Locale
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 private const val NONE = "–"
@@ -94,59 +90,89 @@ fun LiveMapScreen(onBack: () -> Unit) {
         else -> fix?.fixQuality?.let { stringResource(R.string.live_map_satellites, it) }
     }
 
+    SkinnedScreen(skin) {
+        LiveMapLayout(
+            state = state,
+            live = live,
+            metric = metric,
+            quality = quality,
+            skin = skin,
+            onClose = onBack,
+            onNextSkin = { app.setMapSkin(skin.next()) },
+            map = { FollowMap(state = state, trail = trail, skin = skin, modifier = Modifier.fillMaxSize()) }
+        )
+    }
+}
+
+/** The screen without its data sources. [map] fills the left side and is framed here. */
+@Composable
+internal fun LiveMapLayout(
+    state: LiveTripState,
+    live: Boolean,
+    metric: Boolean,
+    quality: String?,
+    skin: MapSkin,
+    onClose: () -> Unit,
+    onNextSkin: () -> Unit,
+    map: @Composable () -> Unit,
+) {
+    val colors = TrackProTheme.colors
     Row(
         Modifier
             .fillMaxSize()
-            .background(TrackProTheme.colors.bgDeep)
+            .background(colors.bgDeep)
             .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
-        Box(Modifier.weight(1.35f).fillMaxHeight()) {
-            FollowMap(state = state, trail = trail, skin = skin, modifier = Modifier.fillMaxSize())
+        Box(Modifier.weight(1.2f).fillMaxHeight()) {
+            map()
+            RoundFrame(ground = colors.bgDeep, edge = colors.sectorLine, modifier = Modifier.fillMaxSize())
             Box(
                 modifier = Modifier
-                    .padding(Spacing.sm)
+                    .padding(Spacing.md)
                     .size(56.dp)
-                    .pressable(onClick = onBack, scale = 0.94f)
-                    .clip(TrackProShapes.control)
-                    .background(TrackProTheme.colors.bgCard.copy(alpha = 0.9f)),
+                    .pressable(onClick = onClose, scale = 0.94f)
+                    .clip(CircleShape)
+                    .background(colors.bgCard.copy(alpha = 0.92f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Default.Close,
                     contentDescription = stringResource(R.string.live_map_close),
-                    tint = TrackProTheme.colors.textPrimary
+                    tint = colors.textPrimary
                 )
             }
             Row(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(Spacing.sm)
+                    .align(Alignment.TopEnd)
+                    .padding(Spacing.md)
                     .height(56.dp)
-                    .pressable(onClick = { app.setMapSkin(skin.next()) }, scale = 0.94f)
-                    .clip(TrackProShapes.control)
-                    .background(TrackProTheme.colors.bgCard.copy(alpha = 0.9f))
-                    .padding(horizontal = Spacing.md),
+                    .pressable(onClick = onNextSkin, scale = 0.94f)
+                    .clip(CircleShape)
+                    .background(colors.bgCard.copy(alpha = 0.92f))
+                    .padding(horizontal = Spacing.lg),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     Icons.Default.Palette,
                     contentDescription = stringResource(R.string.map_skin_change),
-                    tint = TrackProTheme.colors.textPrimary
+                    tint = colors.accent
                 )
-                Text(stringResource(skin.title), style = TrackProType.titleMedium, color = TrackProTheme.colors.textPrimary)
+                Text(stringResource(skin.title), style = TrackProType.titleMedium, color = colors.textPrimary)
             }
             if (!live) {
                 Text(
                     text = stringResource(R.string.live_map_no_gps),
                     style = TrackProType.titleMedium,
-                    color = TrackProTheme.colors.textPrimary,
+                    color = colors.textPrimary,
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(start = 72.dp, top = Spacing.sm, end = Spacing.sm)
-                        .clip(TrackProShapes.control)
-                        .background(TrackProTheme.colors.bgCard.copy(alpha = 0.9f))
-                        .padding(Spacing.md)
+                        .align(Alignment.Center)
+                        .padding(horizontal = Spacing.lg)
+                        .clip(TrackProShapes.card)
+                        .background(colors.bgCard.copy(alpha = 0.92f))
+                        .padding(horizontal = Spacing.lg, vertical = Spacing.md)
                 )
             }
         }
@@ -155,119 +181,32 @@ fun LiveMapScreen(onBack: () -> Unit) {
             live = live,
             metric = metric,
             quality = quality,
-            modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = Spacing.lg, vertical = Spacing.sm)
-        )
-    }
-}
-
-@Composable
-private fun Dashboard(state: LiveTripState, live: Boolean, metric: Boolean, quality: String?, modifier: Modifier) {
-    val colors = TrackProTheme.colors
-    val speedUnit = UnitFormatter.speedUnitLabel(metric)
-
-    Column(modifier, verticalArrangement = Arrangement.SpaceBetween) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            FitText(
-                text = if (live) UnitFormatter.formatSpeed(state.speedKmh, metric) else NONE,
-                style = TrackProType.displayNumeric.atSize(88.sp),
-                color = colors.textPrimary,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            Text(
-                speedUnit,
-                style = TrackProType.titleMedium,
-                color = colors.textMuted,
-                modifier = Modifier.padding(start = Spacing.sm, bottom = Spacing.lg)
-            )
-        }
-
-        Row(
-            Modifier.fillMaxWidth().weight(1f).padding(vertical = Spacing.xs),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            GMeter(
-                lateral = if (live) state.lateralG else 0.0,
-                longitudinal = if (live) state.longitudinalG else 0.0,
-                modifier = Modifier.weight(1f, fill = false).aspectRatio(1f, matchHeightConstraintsFirst = true)
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                StatCell(
-                    label = stringResource(R.string.live_map_g),
-                    value = if (live) String.format(Locale.US, "%.2f", hypot(state.lateralG, state.longitudinalG)) else NONE,
-                    unit = "g"
-                )
-                StatCell(
-                    label = stringResource(R.string.live_map_heading),
-                    value = state.headingDeg?.let { "${compassPoint(it)} ${it.roundToInt() % 360}°" } ?: NONE
-                )
-                StatCell(
-                    label = stringResource(R.string.rig_altitude),
-                    value = state.altitudeM?.let { (if (metric) it else it * 3.28084).roundToInt().toString() } ?: NONE,
-                    unit = if (metric) "m" else "ft"
-                )
-            }
-        }
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            StatCell(
-                stringResource(R.string.live_map_distance),
-                UnitFormatter.formatDistance(state.distanceM, metric),
-                Modifier.weight(1.3f)
-            )
-            StatCell(stringResource(R.string.live_map_time), tripTime(state.movingMs), Modifier.weight(1.1f))
-            StatCell(
-                stringResource(R.string.live_map_average),
-                UnitFormatter.formatSpeed(state.averageSpeedKmh, metric),
-                Modifier.weight(0.8f)
-            )
-            StatCell(
-                stringResource(R.string.live_map_top),
-                UnitFormatter.formatSpeed(state.topSpeedKmh, metric),
-                Modifier.weight(0.8f)
-            )
-        }
-
-        val details = listOfNotNull(
-            "GPS",
-            quality,
-            state.updateHz?.let { String.format(Locale.US, "%.0f Hz", it) },
-        )
-        Text(
-            text = if (live) details.joinToString(" · ") else stringResource(R.string.drive_no_signal),
-            style = TrackProType.label,
-            color = if (live) colors.deltaGood else colors.danger,
-            maxLines = 1,
-            modifier = Modifier.padding(top = Spacing.xs)
+            modifier = Modifier.weight(1f).fillMaxHeight()
         )
     }
 }
 
 /**
- * The dot goes where a loose object in the car would: back under acceleration, forward under
- * braking, to the outside of the bend. Rings at half a g and one g.
+ * Rounds the map's corners by painting the ground over them. The map draws on a surface of its
+ * own behind the window, which an ordinary clip does not reach.
  */
 @Composable
-private fun GMeter(lateral: Double, longitudinal: Double, modifier: Modifier) {
-    val colors = TrackProTheme.colors
-    val line: Color = colors.textFaint
+private fun RoundFrame(ground: Color, edge: Color, modifier: Modifier) {
     Canvas(modifier) {
-        val radius = size.minDimension / 2 - 6.dp.toPx()
-        val stroke = Stroke(1.5.dp.toPx())
-        drawCircle(colors.bgCard, radius)
-        drawCircle(line, radius, style = stroke)
-        drawCircle(line, radius / 2, style = stroke)
-        drawLine(line, Offset(center.x - radius, center.y), Offset(center.x + radius, center.y), 1.dp.toPx())
-        drawLine(line, Offset(center.x, center.y - radius), Offset(center.x, center.y + radius), 1.dp.toPx())
-
-        val beyond = hypot(lateral, longitudinal).coerceAtLeast(1.0)
-        drawCircle(
-            color = colors.seriesPrimary,
-            radius = 8.dp.toPx(),
-            center = Offset(
-                center.x - (lateral / beyond).toFloat() * radius,
-                center.y + (longitudinal / beyond).toFloat() * radius
-            )
+        val radius = CornerRadius(28.dp.toPx())
+        val line = 2.dp.toPx()
+        val corners = Path().apply {
+            fillType = PathFillType.EvenOdd
+            addRect(Rect(Offset.Zero, size))
+            addRoundRect(RoundRect(Rect(Offset.Zero, size), radius))
+        }
+        drawPath(corners, ground)
+        drawRoundRect(
+            edge,
+            topLeft = Offset(line / 2, line / 2),
+            size = Size(size.width - line, size.height - line),
+            cornerRadius = radius,
+            style = Stroke(line)
         )
     }
 }
@@ -290,24 +229,4 @@ private fun DashboardWindow() {
             }
         }
     }
-}
-
-@Composable
-private fun compassPoint(degrees: Double): String = stringResource(
-    when (((degrees + 22.5) / 45.0).toInt() % 8) {
-        0 -> R.string.compass_n
-        1 -> R.string.compass_ne
-        2 -> R.string.compass_e
-        3 -> R.string.compass_se
-        4 -> R.string.compass_s
-        5 -> R.string.compass_sw
-        6 -> R.string.compass_w
-        else -> R.string.compass_nw
-    }
-)
-
-private fun tripTime(ms: Long): String {
-    val s = ms / 1000
-    return if (s >= 3600) String.format(Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
-    else String.format(Locale.US, "%d:%02d", s / 60, s % 60)
 }

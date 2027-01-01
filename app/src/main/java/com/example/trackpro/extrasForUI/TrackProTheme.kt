@@ -92,6 +92,16 @@ fun ProvideShellColors(content: @Composable () -> Unit) {
     )
 }
 
+/** Redraws [content] in a look of its own inside the active theme: the live map's skins. */
+@Composable
+fun ProvideLook(colors: TrackProColorScheme, style: TrackProStyle, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalTrackProColors provides colors,
+        LocalTrackProStyle provides style,
+        content = content
+    )
+}
+
 /**
  * Stock Material components (text fields, dialogs, menus, switches) read these, so they land in
  * the active world without per-call overrides.
