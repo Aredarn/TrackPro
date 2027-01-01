@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -120,6 +121,7 @@ private data class LastSession(
 fun DriveScreen(
     onStartTrack: () -> Unit,
     onStartDrag: () -> Unit,
+    onOpenLiveMap: () -> Unit,
     onOpenRig: () -> Unit,
     onOpenHistory: (section: String) -> Unit,
     onOpenCar: (Long) -> Unit,
@@ -220,6 +222,14 @@ fun DriveScreen(
                     modifier = Modifier.weight(1f).height(tileHeight)
                 )
             }
+            Spacer(Modifier.height(Spacing.md))
+            ModeTile(
+                title = stringResource(R.string.mode_live_map),
+                icon = Icons.Default.Map,
+                primary = false,
+                onClick = onOpenLiveMap,
+                modifier = Modifier.fillMaxWidth().height(112.dp)
+            )
 
             Spacer(Modifier.height(Spacing.md))
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {

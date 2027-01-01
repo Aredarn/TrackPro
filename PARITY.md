@@ -60,6 +60,7 @@ A branch name means it is not merged yet.
 | Fewer helper sub-texts; explanations in hint boxes (info button, closable tips) | v1.6 | yes | Same strings on both (`*_hint` keys) |
 | Car predictions: drag times, lap time per track, learned from the car's own sessions | v1.6 | no | Pure model in `ai/CarPerformanceModel.kt`; port to the web when it merges (see "On purpose") |
 | Live driving coach: brake calls, line tips, coach map | v1.6 | no | Follows the car's best stored lap on the track; voice is off until chosen. Pure logic in `ai/coach/LiveCoach.kt` |
+| Live map (prototype): heading-up street map with speed, g-force, trip, heading, altitude and GPS health, for any road | `live-map` | no | Prototype, see "On purpose". Maths in `LiveTrip.kt`, tested by `LiveTripTest` |
 | Track mapping logger: M10Q at 25 Hz through the ESP32; centreline, height, bends and width for Assetto Corsa maps | v1.6 | no | Android only, on purpose (see below). Needs the `TrackPro_ESP` firmware on `feature/map-mode`. Not yet run on a real UBX recording or a real ESP32 |
 
 ## On purpose
@@ -72,6 +73,7 @@ Differences that are meant to stay:
   closes are repaired when read (`lapTrace`). Android rows never had that gap.
 - **Simulator sessions** stay in the browser that recorded them and are never uploaded, on both.
 - **Car predictions and the live driving coach** (v1.6) are Android-only until the model is ported. They run on the phone, change nothing that is stored or synced, and do not touch the TrackBoard payloads, so the two apps still agree on every shared figure.
+- **Live map** is an Android-only prototype until it has been tried on the road: what it shows may still change, so there is nothing settled to port. It stores and syncs nothing and shares no maths with timing. If it stays, `LiveTrip` moves to the web with a case in `shared/fixtures/`. Its texts are in both `strings.xml` files as usual.
 - **Track mapping logger** (v1.6) is Android-only. It reads the ESP32's raw UBX stream over Bluetooth SPP, which browsers cannot open, so a web version would need its own Web Serial reader. It keeps its own tables (`mapping_session` and `mapping_fix`, database versions 12 and 13) that sessions, the TrackBoard payloads and sync never read, and it shares no timing, track-geometry, drag or comparison maths with the web. Its processing is checked against synthetic roads of known shape and height (`TrackProcessingTest`, `TrackWidthTest`), not by `shared/fixtures/`. New text is in both `strings.xml` files as usual.
 
 ## Shared fixtures
