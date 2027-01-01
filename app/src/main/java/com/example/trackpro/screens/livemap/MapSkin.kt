@@ -5,20 +5,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import com.example.trackpro.R
 import com.example.trackpro.extrasForUI.ProvideLook
 import com.example.trackpro.extrasForUI.TrackProTheme
 import com.example.trackpro.theme.LocalSunlight
-import com.example.trackpro.theme.MapStyle
 import com.example.trackpro.theme.ThemeWorld
 import com.example.trackpro.theme.TrackProColorScheme
-import com.example.trackpro.theme.TrackProStyle
 import com.example.trackpro.theme.readableOn
 import com.example.trackpro.theme.shapeSetFor
 import com.example.trackpro.theme.sunlit
 import com.example.trackpro.theme.typeSetFor
 
-/** The colours of one skin, all "#RRGGBB" so the map style and the Compose arrow read the same values. */
+/**
+ * The colours of one skin, all "#RRGGBB" so the map style and the HUD read the same values.
+ *
+ * The rule that keeps a skin from turning into a paint box: everything is a near-black neutral,
+ * the roads are one light tone, and there is a single hot [accent].
+ */
 data class SkinColors(
     val ground: String,
     val water: String,
@@ -32,62 +36,79 @@ data class SkinColors(
     val glow: String,
     val glowStrength: Double,
     val label: String,
-    /** The driven line and the car. */
-    val trail: String,
-    val car: String,
-    val carEdge: String,
+    /** The rim of the gauges. */
+    val rim: String,
+    /** The needle, the car and the driven line, and nothing else. */
+    val accent: String,
 )
 
 /**
- * How the live map is drawn. [THEME] is the app theme's own map; the others are street-racing
+ * How the live map is drawn. [THEME] takes the app theme's colours; the others are street-racing
  * game looks with our own names and colours, and carry nothing taken from a game.
  */
-enum class MapSkin(@StringRes val title: Int, val colors: SkinColors?) {
+enum class MapSkin(@StringRes val title: Int, private val own: SkinColors?) {
     THEME(R.string.map_skin_theme, null),
 
-    /** Early-2000s tuner nights: blue-black city, electric blue streets, acid green car. */
+    /** Early-2000s tuner nights: ice-blue light on black, orange needle. */
     NEON(
         R.string.map_skin_neon,
         SkinColors(
-            ground = "#050914", water = "#0A1B3D", park = "#07161A", building = "#111C38",
-            street = "#1F4B8F", road = "#1E9BFF", motorway = "#8FE3FF",
-            glow = "#0A6CFF", glowStrength = 0.55,
-            label = "#CFEFFF", trail = "#B6FF2E", car = "#B6FF2E", carEdge = "#050914",
+            ground = "#05070B", water = "#08182A", park = "#070C10", building = "#131B26",
+            street = "#2A3D50", road = "#45B4F2", motorway = "#D6F1FF",
+            glow = "#0A84FF", glowStrength = 0.50,
+            label = "#E8F5FD", rim = "#45B4F2", accent = "#FF8A00",
         )
     ),
 
-    /** The police-chase look: a bleached, sepia industrial city with amber roads. */
+    /** The police-chase look: bleached concrete and amber. */
     PURSUIT(
         R.string.map_skin_pursuit,
         SkinColors(
-            ground = "#17150F", water = "#262A25", park = "#1E2015", building = "#2C281D",
-            street = "#6B6350", road = "#C9B88A", motorway = "#FFB21A",
-            glow = "#FF9A00", glowStrength = 0.20,
-            label = "#F4E9CC", trail = "#FF4B1F", car = "#FFFFFF", carEdge = "#17150F",
+            ground = "#0F0E0C", water = "#171A1B", park = "#13130F", building = "#23211C",
+            street = "#4A463D", road = "#A89E88", motorway = "#EDE2C8",
+            glow = "#FFB300", glowStrength = 0.14,
+            label = "#F5EFE2", rim = "#CFC4AA", accent = "#FFB300",
         )
     ),
 
-    /** Mountain passes after dark: charcoal and teal with ember-orange roads. */
+    /** Mountain duels after dark: gunmetal, silver and red. */
     CANYON(
         R.string.map_skin_canyon,
         SkinColors(
-            ground = "#0B1314", water = "#0D2F36", park = "#10201C", building = "#1B2728",
-            street = "#3E5A5C", road = "#E2722B", motorway = "#FFC07A",
-            glow = "#FF5A00", glowStrength = 0.40,
-            label = "#FFE3CB", trail = "#2FE6D0", car = "#2FE6D0", carEdge = "#0B1314",
+            ground = "#07090B", water = "#0C151B", park = "#0A0E0E", building = "#181D22",
+            street = "#38404A", road = "#929EAB", motorway = "#E8EEF4",
+            glow = "#B8C8DA", glowStrength = 0.14,
+            label = "#F0F4F8", rim = "#AEB9C5", accent = "#FF3131",
         )
     ),
 
-    /** The modern coastal-city look: violet night, hot pink roads, cyan highlights. */
+    /** The modern coastal-city look: cyan light, hot pink on black. */
     SUNSET(
         R.string.map_skin_sunset,
         SkinColors(
-            ground = "#120A24", water = "#1B1650", park = "#171434", building = "#25174A",
-            street = "#5B3C96", road = "#FF3D9A", motorway = "#FFB3DC",
-            glow = "#FF1F8F", glowStrength = 0.50,
-            label = "#FFE0F2", trail = "#33E6FF", car = "#33E6FF", carEdge = "#120A24",
+            ground = "#07060D", water = "#0A1120", park = "#0A0A14", building = "#171428",
+            street = "#2F2D50", road = "#1FBDD0", motorway = "#B5F5FB",
+            glow = "#00C8E0", glowStrength = 0.42,
+            label = "#EAFAFF", rim = "#1FBDD0", accent = "#FF2E88",
         )
     );
+
+    /** This skin's colours; for [THEME], the roles of the app theme arranged the same way. */
+    internal fun colorsIn(theme: TrackProColorScheme): SkinColors = own ?: with(theme) {
+        SkinColors(
+            ground = bgDeep.hex(),
+            water = lerp(bgDeep, textFaint, 0.18f).hex(),
+            park = lerp(bgDeep, bgCard, 0.5f).hex(),
+            building = bgCard.hex(),
+            street = lerp(bgDeep, textPrimary, 0.24f).hex(),
+            road = lerp(bgDeep, textPrimary, 0.58f).hex(),
+            motorway = textPrimary.hex(),
+            glow = bgDeep.hex(), glowStrength = 0.0,
+            label = textPrimary.hex(),
+            rim = textMuted.hex(),
+            accent = seriesPrimary.readableOn(bgDeep, 3f).hex(),
+        )
+    }
 
     fun next(): MapSkin = entries[(ordinal + 1) % entries.size]
 
@@ -96,33 +117,24 @@ enum class MapSkin(@StringRes val title: Int, val colors: SkinColors?) {
     }
 }
 
-/**
- * Puts the whole live map screen in the skin, not only its map: ground, cards, buttons and figures.
- * [MapSkin.THEME] keeps the app theme's colours and type. Every skin, that one too, gets the soft
- * corners that go with the round dials.
- */
+/** Puts everything on the live map screen in the skin: ground, gauges, plates and buttons. */
 @Composable
-fun SkinnedScreen(skin: MapSkin, content: @Composable () -> Unit) {
+fun SkinnedScreen(skin: MapSkin, content: @Composable (SkinColors) -> Unit) {
     val theme = TrackProTheme.colors
     val style = TrackProTheme.style
     val sunlight = LocalSunlight.current
-    val round = shapeSetFor(ThemeWorld.USUAL)
-    val look = remember(skin, theme, style, sunlight) {
-        val own = skin.colors
-        if (own == null) theme to style.copy(shapes = round)
-        else own.screenColors(theme).let { if (sunlight) it.sunlit() else it } to own.screenStyle(style)
+    val skinColors = remember(skin, theme) { skin.colorsIn(theme) }
+    val colors = remember(skinColors, theme, sunlight) {
+        skinColors.screenColors(theme).let { if (sunlight) it.sunlit() else it }
     }
-    ProvideLook(look.first, look.second, content)
+    val round = remember(style) {
+        // One wide, heavy face for every skin: a typewriter or a manual's type is no race HUD.
+        style.copy(type = typeSetFor(ThemeWorld.RACING), shapes = shapeSetFor(ThemeWorld.USUAL), capsHeadings = true)
+    }
+    ProvideLook(colors, round) { content(skinColors) }
 }
 
-private fun SkinColors.screenStyle(theme: TrackProStyle) = theme.copy(
-    // One sporty face for every skin, whatever the app's theme: a typewriter under neon is neither.
-    type = typeSetFor(ThemeWorld.DYNO),
-    shapes = shapeSetFor(ThemeWorld.USUAL),
-    capsHeadings = true,
-)
-
-/** The theme's roles refilled from the skin. Tones a driver has to read are held to contrast. */
+/** The app's roles refilled from the skin. Tones a driver has to read are held to contrast. */
 internal fun SkinColors.screenColors(theme: TrackProColorScheme): TrackProColorScheme {
     val ground = ground.toColor()
     val card = building.toColor()
@@ -130,22 +142,20 @@ internal fun SkinColors.screenColors(theme: TrackProColorScheme): TrackProColorS
     return theme.copy(
         bgDeep = ground,
         bgCard = card,
-        bgElevated = lerp(card, street.toColor(), 0.45f),
-        accent = car.toColor(),
-        onAccent = carEdge.toColor(),
+        bgElevated = street.toColor(),
+        accent = accent.toColor(),
+        onAccent = ground,
         textPrimary = ink,
         textMuted = lerp(ink, card, 0.25f).readableOn(card),
         textFaint = lerp(ink, card, 0.45f).readableOn(card, 3f),
-        deltaGood = Color(0xFF3DDC84).readableOn(card),
-        deltaBad = Color(0xFFFFB020).readableOn(card),
-        danger = Color(0xFFFF5C5C).readableOn(card),
-        sectorLine = road.toColor(),
-        seriesPrimary = trail.toColor().readableOn(card, 3f),
-        mapMarkerOutline = carEdge.toColor(),
-        isLight = false,
-        mapStyle = MapStyle.DARK,
+        danger = Color(0xFFFF4D4D).readableOn(card),
+        sectorLine = rim.toColor(),
+        seriesPrimary = accent.toColor(),
+        mapMarkerOutline = ground,
     )
 }
+
+private fun Color.hex(): String = String.format("#%06X", toArgb() and 0xFFFFFF)
 
 /** "#RRGGBB" without android.graphics, so plain JVM tests can read a skin too. */
 private fun String.toColor() = Color(0xFF000000 or removePrefix("#").toLong(16))

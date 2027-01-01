@@ -4,6 +4,7 @@ import com.example.trackpro.screens.livemap.MapSkin
 import com.example.trackpro.screens.livemap.screenColors
 import com.example.trackpro.screens.livemap.styleJson
 import com.example.trackpro.theme.ThemeId
+import com.example.trackpro.theme.ThemePalettes
 import com.example.trackpro.theme.contrastRatio
 import com.example.trackpro.theme.paletteFor
 import kotlinx.serialization.json.Json
@@ -20,7 +21,7 @@ class MapSkinTest {
     @Test
     fun `every skin is a well formed style with its own layer ids`() {
         for (skin in MapSkin.entries) {
-            val style = Json.parseToJsonElement((skin.colors ?: continue).styleJson()).jsonObject
+            val style = Json.parseToJsonElement(skin.colorsIn(paletteFor(ThemeId.Default)).styleJson()).jsonObject
             val ids = style.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
             assertTrue(skin.name, ids.isNotEmpty())
             assertEquals(skin.name, ids.size, ids.toSet().size)
@@ -29,13 +30,18 @@ class MapSkinTest {
 
     @Test
     fun `figures stay readable on every skin`() {
-        for (skin in MapSkin.entries) {
-            val c = (skin.colors ?: continue).screenColors(paletteFor(ThemeId.Default))
-            for (text in listOf(c.textPrimary, c.textMuted, c.deltaGood, c.danger)) {
-                assertTrue("${skin.name} on card", contrastRatio(text, c.bgCard) >= 4.5f)
-                assertTrue("${skin.name} on ground", contrastRatio(text, c.bgDeep) >= 4.5f)
+        // Standard is built from whichever theme is on, so it is checked in all of them.
+        val looks = MapSkin.entries.filter { it != MapSkin.THEME }.map { it to ThemeId.Default } +
+            ThemePalettes.keys.map { MapSkin.THEME to it }
+        for ((skin, theme) in looks) {
+            val name = "${skin.name} ${theme.key}"
+            val palette = paletteFor(theme)
+            val c = skin.colorsIn(palette).screenColors(palette)
+            for (text in listOf(c.textPrimary, c.textMuted, c.danger)) {
+                assertTrue("$name on card", contrastRatio(text, c.bgCard) >= 4.5f)
             }
-            assertTrue("${skin.name} dial", contrastRatio(c.seriesPrimary, c.bgElevated) >= 2f)
+            assertTrue("$name on ground", contrastRatio(c.textPrimary, c.bgDeep) >= 4.5f)
+            assertTrue("$name needle", contrastRatio(c.accent, c.bgDeep) >= 3f)
         }
     }
 

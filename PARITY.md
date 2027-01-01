@@ -60,7 +60,7 @@ A branch name means it is not merged yet.
 | Fewer helper sub-texts; explanations in hint boxes (info button, closable tips) | v1.6 | yes | Same strings on both (`*_hint` keys) |
 | Car predictions: drag times, lap time per track, learned from the car's own sessions | v1.6 | no | Pure model in `ai/CarPerformanceModel.kt`; port to the web when it merges (see "On purpose") |
 | Live driving coach: brake calls, line tips, coach map | v1.6 | no | Follows the car's best stored lap on the track; voice is off until chosen. Pure logic in `ai/coach/LiveCoach.kt` |
-| Live map (prototype): heading-up street map with speed, g-force, trip, heading, altitude and GPS health, for any road; four street-racing skins for the map and dashboard | `live-map` | no | Prototype, see "On purpose". Maths in `LiveTrip.kt`, tested by `LiveTripTest`; skins in `MapSkin.kt` |
+| Live map (prototype): heading-up street map with speed, g-force, trip, heading, altitude and GPS health, for any road; full-screen map under a racing-game HUD, in four skins and the app theme | `live-map` | no | Prototype, see "On purpose". Maths in `LiveTrip.kt`, tested by `LiveTripTest`; skins in `MapSkin.kt` |
 | Track mapping logger: M10Q at 25 Hz through the ESP32; centreline, height, bends and width for Assetto Corsa maps | v1.6 | no | Android only, on purpose (see below). Needs the `TrackPro_ESP` firmware on `feature/map-mode`. Not yet run on a real UBX recording or a real ESP32 |
 
 ## On purpose
